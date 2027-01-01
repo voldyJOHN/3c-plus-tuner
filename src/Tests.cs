@@ -340,7 +340,7 @@ namespace PadTuner
             {
                 Ok(Why.Vibration(true, true, "Normal").Contains("Bluetooth") && Why.Vibration(true, false, "Normal") == "" && Why.Vibration(true, false, "Off").Contains("off") && Why.Vibration(false, false, "Normal") != "", "the vibration test says why it is unavailable");
                 Ok(Why.Extra(true, true).StartsWith("Works now") && Why.Extra(true, false).StartsWith("Cannot") && Why.Extra(false, false).StartsWith("Needs"), "the extra buttons say when they work");
-                Ok(RumblePattern.At("Steady", 2.3).X == 1 && RumblePattern.At("Pulse", 0.1).X == 1 && RumblePattern.At("Pulse", 0.3).X == 0 && RumblePattern.At("Heartbeat", 0.28).Y == 0.7 && RumblePattern.At("Heartbeat", 0.6).Y == 0, "pulse and heartbeat switch on and off");
+                Ok(RumblePattern.At("Steady", 2.3).X == 1 && RumblePattern.At("Pulse", 0.1).X == 1 && RumblePattern.At("Pulse", 0.3).X == 0 && RumblePattern.At("Heartbeat", 0.45).Y == 0.7 && RumblePattern.At("Heartbeat", 0.3).X == 0 && RumblePattern.At("Heartbeat", 0.9).Y == 0, "pulse and heartbeat switch on and off");
                 Ok(RumblePattern.At("Build-up", 0).X < 0.1 && RumblePattern.At("Build-up", 2.95).X == 1, "the build-up grows to full");
                 Ok(RumblePattern.At("Wave", 0).X == 1 && RumblePattern.At("Wave", 1).Y == 1 && RumblePattern.At("Wave", 1).X == 0 && RumblePattern.At("Wave", 2).X == 1, "the wave goes left, right and back");
                 {

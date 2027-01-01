@@ -75,8 +75,8 @@ namespace PadTuner
         public static Vec At(string name, double t)
         {
             double k = 1;
-            if (name == "Pulse") k = t % 0.5 < 0.25 ? 1 : 0;
-            else if (name == "Heartbeat") { double b = t % 1; k = b < 0.12 ? 1 : b >= 0.24 && b < 0.34 ? 0.7 : 0; }
+            if (name == "Pulse") k = t % 0.8 < 0.25 ? 1 : 0;
+            else if (name == "Heartbeat") { double b = t % 1.6; k = b < 0.14 ? 1 : b >= 0.4 && b < 0.54 ? 0.7 : 0; }
             else if (name == "Build-up") k = (1 + Math.Floor(t % 3 / 3 * 16)) / 16;   // from light to full in three seconds
             else if (name == "Wave") { double side = Math.Round((0.5 - 0.5 * Math.Cos(Math.PI * t)) * 16) / 16; return new Vec(1 - side, side); }   // left, right and back in two seconds
             return new Vec(k, k);

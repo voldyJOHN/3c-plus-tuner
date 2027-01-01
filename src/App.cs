@@ -481,7 +481,7 @@ namespace PadTuner
             Grid.SetColumn(ls, 1); Grid.SetColumn(lt, 2); lg.Children.Add(new TextBlock { Text = "Test length", VerticalAlignment = VerticalAlignment.Center }); lg.Children.Add(ls); lg.Children.Add(lt); F<StackPanel>("PowerHost").Children.Add(lg);
             foreach (string n in RumblePattern.Names)
             {
-                string name = n; var b = new RadioButton { Content = n, GroupName = "Pattern", IsChecked = n == pattern, Style = (Style)win.FindResource("Seg"), ToolTip = n == "Steady" ? "One even vibration" : n == "Pulse" ? "Twice a second" : n == "Heartbeat" ? "Two beats, then a rest" : n == "Build-up" ? "Grows from light to full in three seconds" : "Moves from the left motor to the right and back. Use Both to feel it." };
+                string name = n; var b = new RadioButton { Content = n, GroupName = "Pattern", IsChecked = n == pattern, Style = (Style)win.FindResource("Seg"), ToolTip = n == "Steady" ? "One even vibration" : n == "Pulse" ? "Short bursts with a clear pause between them" : n == "Heartbeat" ? "Two beats, then a long rest" : n == "Build-up" ? "Grows from light to full in three seconds" : "Moves from the left motor to the right and back. Use Both to feel it." };
                 b.Checked += (s, e) => pattern = name; F<StackPanel>("PatternHost").Children.Add(b);
             }
             Action<double, double> test = (l, r) => engine.TestRumble(l, r, length, pattern);
