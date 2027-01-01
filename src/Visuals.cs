@@ -173,16 +173,16 @@ namespace PadTuner
             Ink.Text(d, n, label, 12, v > 0.55 ? Ink.OnLive : c.Text);
         }
 
-        // The logo: this controller on a dark tile, with one stick pushed.
+        // The logo: this controller with one stick pushed, on a clear background. The outline keeps it visible on white.
         public static DrawingVisual Logo(double size)
         {
             var v = new DrawingVisual(); double k = size / 256; bool tiny = size < 40; var w = ShellColours.Get("White");
             using (var d = v.RenderOpen())
             {
                 d.PushTransform(new ScaleTransform(k, k));
-                d.DrawRoundedRectangle(Ink.Fade("#2B3235", "#14181A"), null, new Rect(4, 4, 248, 248), 54, 54);
-                d.PushTransform(new MatrixTransform(0.57, 0, 0, 0.57, 128 - 220 * 0.57, 130 - 168 * 0.57));
-                d.DrawGeometry(w.Shell, null, Body);
+                double edge = tiny ? 20 : 9; var box = Body.Bounds; double fit = 250 / (Math.Max(box.Width, box.Height) + edge);
+                d.PushTransform(new MatrixTransform(fit, 0, 0, fit, 128 - (box.X + box.Width / 2) * fit, 128 - (box.Y + box.Height / 2) * fit));
+                d.DrawGeometry(w.Shell, Ink.P(Ink.Well, edge), Body);
                 d.DrawEllipse(Ink.Well, null, new Point(128, 118), tiny ? 44 : 40, tiny ? 44 : 40);
                 d.DrawEllipse(Ink.Live, null, new Point(tiny ? 132 : 139, tiny ? 114 : 107), tiny ? 31 : 26, tiny ? 31 : 26);
                 if (tiny) d.DrawEllipse(Ink.Well, null, new Point(312, 118), 34, 34);
