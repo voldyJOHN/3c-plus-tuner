@@ -422,8 +422,6 @@ namespace PadTuner
             view.Children.Add(new ModelVisual3D { Content = lights }); view.Children.Add(new ModelVisual3D { Content = solid.Model, Transform = t });
             view.Camera = camera; view.IsHitTestVisible = false; Child = view; Background = Brushes.Transparent; Cursor = Cursors.Hand;
             ToolTip = "Drag to turn. Scroll to zoom. Double-click to put it back. Click a button to change what it does.";
-            // Drawn into a picture of its own size. Otherwise Windows smooths the edges over the whole window, which takes about 80 MB more.
-            Loaded += (s, e) => { var at = PresentationSource.FromVisual(this); if (at != null && at.CompositionTarget != null) view.CacheMode = new BitmapCache(at.CompositionTarget.TransformToDevice.M11); };
             SizeChanged += (s, e) => Fit(); Side = "Front"; turn.Quaternion = Facing(Side);
         }
 

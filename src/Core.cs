@@ -544,7 +544,9 @@ namespace PadTuner
         public int Modifiers { get; set; }
         public int KeyCode { get; set; }
         public string LastProfile { get; set; }   // opened again next time
-        public Preferences() { Hotkey = true; Modifiers = 3; KeyCode = 'M'; }
+        public int LastBattery { get; set; }      // the last level read over Bluetooth, or -1
+        public long BatteryAt { get; set; }       // when, in UTC ticks
+        public Preferences() { Hotkey = true; Modifiers = 3; KeyCode = 'M'; LastBattery = -1; }
         public Preferences Copy() { return (Preferences)MemberwiseClone(); }
 
         public static Preferences Read(string path)
@@ -775,10 +777,11 @@ namespace PadTuner
         public static string Name(int slot) { return slot == BluetoothSlot ? "the Bluetooth controller" : "controller " + (slot + 1); }
         // How the controller is connected, or empty when Windows does not say.
         public static string Link(int slot) { return slot == BluetoothSlot ? "Bluetooth" : slot < 0 ? "" : LinkName(XInput.Product(slot)); }
-        // The 3C+ sends its battery level over Bluetooth only, so the other connections say where to find it.
-        public static string BatteryLine(bool connected, bool known, string battery)
+        // The 3C+ sends its battery level over Bluetooth only, so the other connections show the last one that was read.
+        public static string BatteryLine(bool connected, bool known, string battery, int last = -1, DateTime at = new DateTime(), DateTime now = new DateTime())
         {
-            return !connected ? "No controller found" : battery != "" ? char.ToUpper(battery[0]) + battery.Substring(1) : known ? "Battery level: Bluetooth only" : "Battery level not reported";
+            return !connected ? "No controller found" : battery != "" ? char.ToUpper(battery[0]) + battery.Substring(1) : !known ? "Battery level not reported"
+                : last < 0 ? "Battery: connect by Bluetooth once to read it" : "Battery was " + last + "% " + (at.Date == now.Date ? "at " + at.ToString("t") : "on " + at.ToString("d MMM"));
         }
         public static string LinkName(uint product) { return product == 0x2DC82069 ? "2.4G adapter" : product == 0x2DC82066 ? "USB cable" : ""; }
         public static string Battery(int slot)
@@ -810,6 +813,22 @@ namespace PadTuner
             return rate > 0 ? low / rate / 3600 : -1;
         }
         public static string Text(double hours) { return hours < 0 ? "" : hours < 1 ? "less than 1 h left" : "about " + Math.Round(hours) + " h left"; }
+    }
+
+    // Notices when the processor stays busy although nothing is being drawn. That happens if Windows cannot restart the graphics device.
+    public class BusyWatch
+    {
+        double from = -1, cpu; int times;
+        // True once when two 5-second stretches in a row used more than half of one core while resting.
+        public bool Add(bool resting, double cpuSeconds, double now)
+        {
+            if (!resting) { from = -1; times = 0; return false; }
+            if (from < 0) { from = now; cpu = cpuSeconds; return false; }
+            if (now - from < 5) return false;
+            times = (cpuSeconds - cpu) / (now - from) > 0.5 ? times + 1 : 0; from = now; cpu = cpuSeconds;
+            if (times < 2) return false;
+            times = 0; return true;
+        }
     }
 
     public static class BluetoothReport

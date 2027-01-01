@@ -369,7 +369,7 @@ namespace PadTuner
                     }
                 }
                 Ok(PadSources.LinkName(0x2DC82069) == "2.4G adapter" && PadSources.LinkName(0x2DC82066) == "USB cable" && PadSources.LinkName(0x045E028E) == "" && PadSources.Link(4) == "Bluetooth" && PadSources.Link(-1) == "", "connection names");
-                Ok(PadSources.BatteryLine(true, true, "battery 98%") == "Battery 98%" && PadSources.BatteryLine(true, true, "") == "Battery level: Bluetooth only" && PadSources.BatteryLine(false, true, "battery 98%") == "No controller found", "battery line");
+                Ok(PadSources.BatteryLine(true, true, "battery 98%") == "Battery 98%" && PadSources.BatteryLine(true, true, "") == "Battery: connect by Bluetooth once to read it" && PadSources.BatteryLine(true, false, "", 50) == "Battery level not reported" && PadSources.BatteryLine(false, true, "battery 98%") == "No controller found", "battery line");
                 {
                     var cell = new BatteryLife(); double hours = -1, early = -1;
                     for (int t = 0; t <= 7200; t += 10) { hours = cell.Add(80 - t / 720, t); if (t == 3000) early = hours; }
@@ -378,6 +378,15 @@ namespace PadTuner
                     for (int t = 7220; t < 14420; t += 10) hours = cell.Add(95 - (t - 7220) / 720, t);
                     Ok(hours > 0 && cell.Add(85, 14600) < 0, "a break starts the battery estimate again");
                     Ok(BatteryLife.Text(-1) == "" && BatteryLife.Text(0.4) == "less than 1 h left" && BatteryLife.Text(13.6) == "about 14 h left", "battery time text");
+                }
+                {
+                    var day = new DateTime(2030, 5, 6, 14, 5, 0);
+                    Ok(PadSources.BatteryLine(true, true, "", 97, day, day.AddHours(2)) == "Battery was 97% at " + day.ToString("t") && PadSources.BatteryLine(true, true, "", 97, day, day.AddDays(1)).StartsWith("Battery was 97% on 6 "), "the last battery level shows on the adapter and cable");
+                    var busy = new BusyWatch(); bool calm = false, caught = false, used = false;
+                    for (int t = 0; t < 60; t++) { calm |= busy.Add(true, t * 0.1, t); }
+                    for (int t = 60; t < 90; t++) used |= busy.Add(t % 4 != 0, t * 0.9, t);
+                    for (int t = 90; t < 105; t++) caught |= busy.Add(true, t * 0.85, t);
+                    Ok(!calm && !used && caught, "only a stalled picture is noticed");
                 }
                 var own = new Profile { Shell = "Own", OwnColours = Palette.With("Black", 1, "#FF0000") }; own.Clean();
                 Ok(own.Look() == "#34363C,#FF0000,#B9B7B2,#3C3F44,#C4C2BD", "own colours start from the look being shown");

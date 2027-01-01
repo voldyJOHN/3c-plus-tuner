@@ -644,6 +644,8 @@ namespace PadTuner
             try
             {
                 int ticket = engine.Generation;
+                using (var me = Process.GetCurrentProcess())
+                    if (stalled.Add(!fast, me.TotalProcessorTime.TotalSeconds, clock.Elapsed.TotalSeconds)) Dispatcher.BeginInvoke(new Action(DrawSimply));
                 int from = engine.State.Slot; link = Tuple.Create(from, PadSources.Link(from));
                 string left = BatteryLife.Text(life.Add(from == PadSources.BluetoothSlot ? PadSources.Bluetooth.Battery : -1, clock.Elapsed.TotalSeconds));
                 battery = PadSources.Battery(from) + (left == "" ? "" : ", " + left);
@@ -670,6 +672,14 @@ namespace PadTuner
             catch (InvalidOperationException) { /* a program closed while it was being looked at; the next look finds it gone */ }
             catch (System.ComponentModel.Win32Exception) { }
             finally { Volatile.Write(ref watchBusy, 0); }
+        }
+
+        // Draws without the graphics device until the app is opened again.
+        readonly BusyWatch stalled = new BusyWatch();
+        void DrawSimply()
+        {
+            if (closing || RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly) return;
+            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; dirty = true; win.InvalidateVisual();
         }
 
         void AutoStart(string app, string prof)
@@ -874,6 +884,15 @@ namespace PadTuner
             bool waiting = engine.Waiting, stopping = engine.Stopping;
             int slot = engine.GameSlot, rate = (engine.Rate + 5) / 10 * 10;
             string err = engine.GameError, bat = battery; var way = link;
+            if (!demo && s.Slot == PadSources.BluetoothSlot && s.Battery >= 0)
+            {
+                long ticks = DateTime.UtcNow.Ticks; bool changed = s.Battery != prefs.LastBattery;
+                if (changed || ticks - prefs.BatteryAt > TimeSpan.TicksPerMinute)
+                {
+                    prefs.LastBattery = s.Battery; prefs.BatteryAt = ticks;
+                    try { prefs.Save(prefPath); } catch (Exception) { /* only the remembered level is affected */ }
+                }
+            }
             string by = demo ? "2.4G adapter" : s.Slot == PadSources.BluetoothSlot ? "Bluetooth" : way.Item1 == s.Slot ? way.Item2 : "";
             int flags = (s.Connected ? 1 : 0) | (map ? 2 : 0) | (gm ? 4 : 0) | (cal ? 8 : 0) |
                 (waiting ? 16 : 0) | (stopping ? 32 : 0) | (starting ? 64 : 0);
@@ -882,8 +901,8 @@ namespace PadTuner
             headerDirty = false;
             lastFlags = flags; lastSource = s.Slot; lastGame = slot; lastRate = rate;
             lastError = err; lastBattery = bat; lastLink = by;
-            status.Text = PadSources.BatteryLine(s.Connected, by != "", bat);
-            status.ToolTip = s.Connected && s.Slot == PadSources.BluetoothSlot ? "Time left appears after the battery has dropped by about 5% while connected." : null;
+            status.Text = PadSources.BatteryLine(s.Connected, by != "", bat, prefs.LastBattery < 0 || prefs.LastBattery > 100 || prefs.BatteryAt < 0 || prefs.BatteryAt > DateTime.UtcNow.Ticks ? -1 : prefs.LastBattery, new DateTime(Math.Max(0, Math.Min(prefs.BatteryAt, DateTime.UtcNow.Ticks)), DateTimeKind.Utc).ToLocalTime(), DateTime.Now);
+            status.ToolTip = s.Connected && s.Slot == PadSources.BluetoothSlot ? "Time left appears after the battery has dropped by about 5% while connected." : s.Connected && by != "" && bat == "" ? "The controller sends its battery level only over Bluetooth. This is the last one it sent." : null;
             var place = F<TextBlock>("LinkText"); place.Text = !s.Connected ? "Not connected" : by != "" ? "Connected by " + by : "Controller " + (s.Slot + 1) + " connected";
             place.ToolTip = s.Connected ? "Reads the controller " + rate + " times a second" : null; System.Windows.Automation.AutomationProperties.SetHelpText(place, rate.ToString());
             dot.Fill = s.Connected ? Res("Good") : Res("Muted");
