@@ -823,7 +823,7 @@ namespace PadTuner
             F<Button>("ResetCal").IsEnabled = !cal;
             F<Button>("Drift").IsEnabled = !demo && s.Connected && !cal;
             F<Button>("StickMouse").IsEnabled = free;
-            note.Text = demo ? "Preview only" : starting ? "Starting mode... Select Off to cancel." : blocked ? "Both modes stay off while VALORANT is open." : stopping ? "Removing virtual controller..." : map ? "Hold View and Menu to turn off." : gm ? "In your game, choose controller " + (slot + 1) + "." : err != "" ? err : hotError;
+            note.Text = demo ? "Preview only" : starting ? "Starting mode... Select Off to cancel." : blocked ? "Both modes stay off while a blocked game is open." : stopping ? "Removing virtual controller..." : map ? "Hold View and Menu to turn off." : gm ? "In your game, choose controller " + (slot + 1) + "." : err != "" ? err : hotError;
             foreach (var b in tests) b.IsEnabled = !demo && s.Connected && profile.RumbleMode != "Off";
         }
 

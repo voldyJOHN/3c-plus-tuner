@@ -40,7 +40,7 @@ This runs the checks and then makes `3C+ Tuner.exe`, using the C# compiler that 
 - **It does not change your controller.** It reads input and sends normal vibration through Windows. It contains no firmware or 8BitDo configuration commands.
 - **L4, R4, PL and PR** have no separate signal in Windows, so they cannot be mapped here. Set them on the controller or in 8BitDo's software to copy another button, and they follow that button's settings in this app.
 - **Two controllers in Game mode.** Games can see both the real and the virtual controller. If a game reacts twice, choose the virtual one in its settings. Games that read the real controller also see the View, Menu and D-pad presses used for switching.
-- **Anti-cheat.** Both modes turn off while VALORANT is running. Other games may have their own rules about virtual controllers and remapping, so check them first.
+- **Anti-cheat.** Some games do not allow virtual controllers or remapping, so check the rules of your game first. The app keeps both modes off in games on its blocked list.
 
 ## Files
 
@@ -58,6 +58,6 @@ Profiles are kept in a `profiles` folder next to the app, and the app's own sett
 
 ## Credits
 
-Written with the help of AI coding tools (Claude and GPT). Not made or endorsed by 8BitDo, Microsoft or Riot Games. Product names belong to their owners.
+Written with the help of AI coding tools (Claude and GPT). Not made or endorsed by 8BitDo or Microsoft. Product names belong to their owners.
 
 Released under the [MIT licence](LICENSE).

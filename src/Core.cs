@@ -164,7 +164,7 @@ namespace PadTuner
     // Both modes stay off while these run.
     public static class Blocked
     {
-        static readonly string[] Names = { "VALORANT-Win64-Shipping", "VALORANT" };
+        public static readonly string[] Names = { "VALORANT-Win64-Shipping", "VALORANT" };
         public static bool Is(string process) { return Names.Contains(process, StringComparer.OrdinalIgnoreCase); }
         public static bool Running()
         {

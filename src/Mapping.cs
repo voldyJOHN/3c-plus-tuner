@@ -114,7 +114,7 @@ namespace PadTuner
         void AddGame(string name)
         {
             var note = F<TextBlock>("ProfNote");
-            if (Blocked.Is(name)) { note.Text = "Both modes stay off for VALORANT, so it can't be added."; return; }
+            if (Blocked.Is(name)) { note.Text = "Both modes stay off for this game, so it can't be added."; return; }
             if (profile.Apps.Contains(name, StringComparer.OrdinalIgnoreCase)) return;
             // A game belongs to one profile, so adding it here takes it out of the other one.
             string owner; string text = name + " added.";

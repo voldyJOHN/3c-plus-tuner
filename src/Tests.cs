@@ -257,8 +257,8 @@ namespace PadTuner
             mapper.Update(Pad(0x1000, 0, 0), p, 0.01); mapper.Update(Pad(0, 0, 0), p, 0.01);
             Ok(string.Join(",", o.Log) == "+Key:162,+Key:160,+Key:83,-Key:83,-Key:162,-Key:160", "three keys press in order and release modifiers last");
             mapper.Update(Pad(0x2000, 0, 0), p, 0.01); Ok(o.Down.Count == 2, "two plain keys are held together"); mapper.ReleaseAll(); Ok(o.Down.Count == 0, "combination releases fully");
-            var g = new Profile { App = "forza", Apps = new List<string> { "f1", "F1", " ", "VALORANT", null } }; g.Clean();
-            Ok(string.Join(",", g.Apps) == "f1,forza" && g.App == "", "several games per profile, older file moved over, VALORANT refused");
+            var g = new Profile { App = "forza", Apps = new List<string> { "f1", "F1", " ", Blocked.Names[1], null } }; g.Clean();
+            Ok(string.Join(",", g.Apps) == "f1,forza" && g.App == "", "several games per profile, older file moved over, blocked game refused");
             Ok(g.Copy().Apps.Count == 2, "game list survives saving");
         }
 
@@ -352,8 +352,8 @@ namespace PadTuner
             var lo = new FakeOutput(); var lm = new Mapper(lo); var lp = new Profile(); lp.Left.Mode = "Mouse"; lp.Buttons["LB"] = "Mouse:Slow";
             for (int i = 0; i < 100; i++) lm.Update(Pad(0, 1, 0), lp, 0.002); int quick = lo.X; lo.X = 0;
             for (int i = 0; i < 100; i++) lm.Update(Pad(0x100, 1, 0), lp, 0.002); Ok(lo.X > 0 && lo.X < quick * 0.4 && lm.HeldCount == 0, "slow pointer works while held");
-            var old = new JavaScriptSerializer().Deserialize<Profile>("{\"Name\":\"x\",\"App\":\"VALORANT\",\"AppMode\":\"junk\",\"Turbo\":null}"); old.Clean();
-            Ok(old.App == "" && old.AppMode == "None" && old.Turbo.Count == 0 && old.TurboRate == 10, "new settings are repaired and never target VALORANT");
+            var old = new JavaScriptSerializer().Deserialize<Profile>("{\"Name\":\"x\",\"App\":\"" + Blocked.Names[1] + "\",\"AppMode\":\"junk\",\"Turbo\":null}"); old.Clean();
+            Ok(old.App == "" && old.AppMode == "None" && old.Turbo.Count == 0 && old.TurboRate == 10, "new settings are repaired and never target a blocked game");
             Ok(Actions.All.Select(x => x.Id).Distinct().Count() == Actions.All.Count, "every action is unique");
 
             var pb = new PadBuilder(); var gp = new Profile(); gp.PadButtons["A"] = "B"; gp.PadButtons["X"] = "RT"; gp.PadButtons["LT"] = "LB"; gp.PadButtons["Y"] = "Off";
@@ -379,7 +379,7 @@ namespace PadTuner
             Ok(Near(limits.End, 0.65) && Shape.Trigger(166, limits) == 1, "trigger endpoints stay ordered");
             var drift = new StickSettings { CenterX = 0.1, MaxX = 0.9, DeadZone = 0.2 };
             Ok(Near(Shape.Radius(0.18, 0, drift), 0.1) && Shape.Stick(0.18, 0, drift).X == 0, "drift uses calibrated travel before dead zone");
-            Ok(Blocked.Is("valorant-win64-shipping") && Blocked.Is("VALORANT"), "both game process names block modes");
+            Ok(Blocked.Names.Length == 2 && Blocked.Names.All(n => Blocked.Is(n.ToLowerInvariant())), "both game process names block modes");
             var half = Pad(0, 0, 0); half.LT = 120;
             pb.Build(gs, gp); pb.Build(new PadState(), gp);
             Ok(!Inputs.Down(pb.Build(half, gp).Buttons, "LB"), "trigger latch clears across disconnect");
