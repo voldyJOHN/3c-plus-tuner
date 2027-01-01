@@ -6,7 +6,7 @@ An unofficial Windows app, not made by 8BitDo. It tunes the sticks and triggers,
 
 ## What it does
 
-- **Live 3D controller** seen from the front, the top edge and the back, lit by what you press. Drag to turn it, click a button to change it, or switch to flat pictures in Settings.
+- **Live 3D controller** lit by what you press. Drag to turn it any way, scroll to zoom, or jump to the front, top or back. Click a button to change it, or switch to flat pictures in Settings.
 - **Sticks and triggers:** dead zone, full tilt point, smallest output, response curve, and quick presets.
 - **Calibration and drift check.** Calibration is saved on your PC, not on the controller.
 - **Game mode:** games see a virtual Xbox 360 controller with your settings, button changes, turbo and stick swap.

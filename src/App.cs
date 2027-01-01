@@ -212,7 +212,7 @@ namespace PadTuner
 
         // ---- building the window ----
 
-        PadSolid solid; string solidHover;
+        PadSolid solid; SolidView solidView; string solidHover;
         // The model is made the first time it is wanted. Computers without 3D graphics get the flat pictures.
         void ShowPictures()
         {
@@ -220,9 +220,11 @@ namespace PadTuner
             if (on && solid == null)
             {
                 solid = PadView.Solid();
-                var views = new[] { new SolidView(solid, 8, 276, new Point3D(0, -3, -10)), new SolidView(solid, 82, 172, new Point3D(0, 80, -24)), new SolidView(solid, 143, 268, new Point3D(0, 12, -42)) };
-                F<Border>("SolidFront").Child = views[0]; F<Border>("SolidEdge").Child = views[1]; F<Border>("SolidBack").Child = views[2];
-                foreach (var v in views) { v.Pick += n => { tabs.SelectedIndex = 1; Select(n); }; v.Hovered += n => { solidHover = n; dirty = true; }; }
+                solidView = new SolidView(solid); F<Border>("SolidFront").Child = solidView;
+                solidView.Pick += n => { tabs.SelectedIndex = 1; Select(n); }; solidView.Hovered += n => { solidHover = n; dirty = true; };
+                var sides = new[] { "Front", "Top", "Back" };
+                foreach (var side in sides) { string name = side; F<RadioButton>("Side" + name).Click += (s, e) => solidView.Face(name, true); }
+                solidView.Turned += now => { foreach (var side in sides) F<RadioButton>("Side" + side).IsChecked = side == now; };
             }
             F<Grid>("SolidHost").Visibility = on ? Visibility.Visible : Visibility.Collapsed; F<Grid>("FlatHost").Visibility = on ? Visibility.Collapsed : Visibility.Visible; dirty = true;
         }
@@ -390,7 +392,7 @@ namespace PadTuner
             list.SelectionChanged += (s, e) =>
             {
                 var i = list.SelectedItem as ListBoxItem; if (i == null) return;
-                picked = (string)i.Tag; if (tabs.SelectedIndex == 1) pad.Picked = rear.Picked = picked; dirty = true; if (profile != null) editor();
+                picked = (string)i.Tag; if (tabs.SelectedIndex == 1) { pad.Picked = rear.Picked = picked; if (solidView != null) solidView.Reveal(picked); } dirty = true; if (profile != null) editor();
             };
             kg.SelectionChanged += (s, e) =>
             {

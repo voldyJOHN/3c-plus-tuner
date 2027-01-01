@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 
@@ -192,7 +193,7 @@ namespace PadTuner
         }
     }
 
-    // One solid controller, shared by every view.
+    // The solid controller.
     public class PadSolid
     {
         static Color C(string s) { return (Color)ColorConverter.ConvertFromString(s); }
@@ -204,7 +205,7 @@ namespace PadTuner
         readonly Dictionary<Model3D, string> names = new Dictionary<Model3D, string>();
         public readonly Model3DGroup Model = new Model3DGroup();
         readonly Model3DGroup labels = new Model3DGroup();
-        readonly SolidColorBrush shell = new SolidColorBrush(), ring = new SolidColorBrush(), flat = new SolidColorBrush(); readonly SolidColorBrush[] collar = { new SolidColorBrush(), new SolidColorBrush() };
+        readonly SolidColorBrush shell = new SolidColorBrush(), ring = new SolidColorBrush(), flat = new SolidColorBrush(), icon = new SolidColorBrush(); readonly Dictionary<DiffuseMaterial, string> letters = new Dictionary<DiffuseMaterial, string>(); readonly SolidColorBrush[] collar = { new SolidColorBrush(), new SolidColorBrush() };
         readonly RotateTransform3D[] tilt = new RotateTransform3D[2]; readonly AxisAngleRotation3D[] lean = { new AxisAngleRotation3D(), new AxisAngleRotation3D() };
         string colours;
 
@@ -226,16 +227,16 @@ namespace PadTuner
             Transform3D move = p.Move; if (also != null) { var t = new Transform3DGroup(); t.Children.Add(p.Move); t.Children.Add(also); move = t; }
             var g = new GeometryModel3D(m, Plastic(p.Brush, p.Glow, 0.22)) { Transform = move }; Model.Children.Add(g); names[g] = name; parts[name] = p; return p;
         }
-        void Text(string name, string text, Point3D mid, Vector3D across, Vector3D up, string colour)
+        void Text(string name, string text, Point3D mid, Vector3D across, Vector3D up)
         {
             var v = new DrawingVisual(); double ratio = across.Length / up.Length; int h = 64, w = (int)(h * ratio);
             using (var d = v.RenderOpen())
             {
-                var t = new FormattedText(text, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 46, Ink.B(colour), 1.0);
+                var t = new FormattedText(text, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 46, Brushes.White, 1.0);
                 d.DrawText(t, new Point((w - t.Width) / 2, (h - t.Height) / 2));
             }
             var bmp = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32); bmp.Render(v); bmp.Freeze();
-            var g = new GeometryModel3D(Mesh.Label(mid, across, up), new DiffuseMaterial(new ImageBrush(bmp))); Part p;
+            var paint = new DiffuseMaterial(new ImageBrush(bmp)); letters[paint] = name; var g = new GeometryModel3D(Mesh.Label(mid, across, up), paint); Part p;
             if (parts.TryGetValue(name, out p)) g.Transform = p.Move;
             labels.Children.Add(g); names[g] = name;
         }
@@ -244,7 +245,7 @@ namespace PadTuner
         {
             var outline = Mesh.Outline(body, 0.4); Point skip;
             Func<double, double, double> front = (x, y) => Mesh.Front(Mesh.Edge(outline, new Point(x, y), out skip), y), back = (x, y) => Mesh.Back(Mesh.Edge(outline, new Point(x, y), out skip), y);
-            var dark = Ink.B("#16191B"); var metal = Ink.B("#3A4043"); var X = new Vector3D(1, 0, 0); var Y = new Vector3D(0, 1, 0); var Z = new Vector3D(0, 0, 1); var In = new Vector3D(0, 0, -3); const string ink = "#202426";
+            var dark = Ink.B("#16191B"); var metal = Ink.B("#3A4043"); var X = new Vector3D(1, 0, 0); var Y = new Vector3D(0, 1, 0); var Z = new Vector3D(0, 0, 1); var In = new Vector3D(0, 0, -3);
             Fixed(Mesh.Shell(body, true), shell, 0.16); Fixed(Mesh.Shell(body, false), shell, 0.16);
 
             // Top edge: LB wraps around L4, and LT hangs below LB and flares out.
@@ -260,11 +261,11 @@ namespace PadTuner
                 Action<string, double, double, double, Func<double, double>> top = (n, x, v, size, h) =>
                 {
                     double y = Mesh.Top(outline, at(x)) - h(v), slope = (Mesh.Top(outline, at(x) - 4) - Mesh.Top(outline, at(x) + 4)) / 8, lift = (h(v + 2) - h(v - 2)) / 4; var along = new Vector3D(1, slope, 0); along.Normalize(); var away = new Vector3D(0, lift, -1); away.Normalize();
-                    Text(n, n, Mesh.At(at(x), y - 1, -v), along * size * 1.6, away * size, ink);
+                    Text(n, n, Mesh.At(at(x), y - 1, -v), along * size * 1.6, away * size);
                 };
                 top(s + "B", 102, 3, 8.5, flat5); top(s + "4", 141, 20, 6.5, flat5); top(s + "T", 100, 48, 9.5, flare);
                 // Back: paddle, its lock switch, the trigger switch and a screw.
-                double deep = back(at(132), 172); Key("P" + s, Mesh.Slab(side(pl), deep - 5, deep + 14, 4.5), -In); Text("P" + s, "P" + s, Mesh.At(at(129), 180, deep - 5.5), X * 15, -Y * 9.4, ink);
+                double deep = back(at(132), 172); Key("P" + s, Mesh.Slab(side(pl), deep - 5, deep + 14, 4.5), -In); Text("P" + s, "P" + s, Mesh.At(at(129), 180, deep - 5.5), X * 15, -Y * 9.4);
                 foreach (var hole in new[] { new Point(164, 190), new Point(165, 88) })
                 {
                     double z = back(at(hole.X), hole.Y); Fixed(Mesh.Slab(new RectangleGeometry(new Rect(at(hole.X) - 8, hole.Y - 4, 16, 8), 3.9, 3.9), z - 0.8, z + 6, 0.5), dark, 0.1);
@@ -282,7 +283,7 @@ namespace PadTuner
             {
                 var p = PadView.Spot(n); double z = front(p.X, p.Y);
                 Fixed(Mesh.Round(p, z, 14, -6, 14, 0.5, 13.4, 0.7, 13, 0.4, 13, -2), dark, 0);
-                Key(n, Mesh.Round(p, z, 12.6, -6, 12.6, 4, 12, 5.6, 10, 6.8, 5, 7.6, 0, 7.8), In); Text(n, n, Mesh.At(p.X, p.Y, z + 8.3), X * 9.5, Y * 9.5, ink);
+                Key(n, Mesh.Round(p, z, 12.6, -6, 12.6, 4, 12, 5.6, 10, 6.8, 5, 7.6, 0, 7.8), In); Text(n, n, Mesh.At(p.X, p.Y, z + 8.3), X * 9.5, Y * 9.5);
             }
             foreach (var n in new[] { "View", "Menu", "Home", "Square", "Star" })
             {
@@ -291,8 +292,8 @@ namespace PadTuner
                 else Fixed(Mesh.Round(p, z, 9.5, -4, 9.5, 0.4, 9, 0.5, 8.7, 0.3, 8.7, -2), dark, 0);
                 var cap = Mesh.Round(p, z, r, -4, r, 1.6, r - 0.8, 2.6, r * 0.5, 2.9, 0, 3);
                 if (n == "Square" || n == "Star") Fixed(cap, flat, 0.2); else Key(n, cap, press);
-                if (n == "View" || n == "Menu") Text(n, n == "View" ? "\u2212" : "+", Mesh.At(p.X, p.Y, z + 3.5), X * 7.5, Y * 7.5, ink);
-                if (n == "Square") Fixed(Mesh.Slab(new RectangleGeometry(new Rect(p.X - 3.6, p.Y - 3.6, 7.2, 7.2), 1.6, 1.6), z, z + 3.5, 0.1), metal, 0); if (n == "Star") Fixed(Mesh.Slab(star, z, z + 3.5, 0.1), metal, 0);
+                if (n == "View" || n == "Menu") Text(n, n == "View" ? "\u2212" : "+", Mesh.At(p.X, p.Y, z + 3.5), X * 7.5, Y * 7.5);
+                if (n == "Square") Fixed(Mesh.Slab(new RectangleGeometry(new Rect(p.X - 3.6, p.Y - 3.6, 7.2, 7.2), 1.6, 1.6), z, z + 3.5, 0.1), icon, 0); if (n == "Star") Fixed(Mesh.Slab(star, z, z + 3.5, 0.1), icon, 0);
             }
             Fixed(Mesh.Round(new Point(220, 109), front(220, 109), 2.2, -2, 2.2, 0.5, 0, 0.6), dark, 0);
             var hub = PadView.Pad; double face = front(hub.X, hub.Y);
@@ -325,6 +326,9 @@ namespace PadTuner
             // Shell, front buttons, stick rings, sticks, then bumpers, triggers and paddles.
             string[] c = name == "Black" ? new[] { "#34363C", "#4A4D54", "#B9B7B2", "#3C3F44", "#C4C2BD" } : name == "Green" ? new[] { "#5E7A4E", "#B9CB5E", "#7A4432", "#B9CB5E", "#8A4E3C" } : new[] { "#E9E7E2", "#B9B8B4", "#A3A29E", "#9A9996", "#BDBBB6" };
             shell.Color = C(c[0]); ring.Color = C(c[2]); flat.Color = Mix(C(c[0]), C(c[1]), name == "White" ? 0.25 : name == "Black" ? 0.6 : 0.1);
+            // The black controller has light letters on its dark front buttons.
+            Color ink = C("#202426"), pale = C("#E4E2DD"); icon.Color = name == "Black" ? C("#B9B7B2") : C("#3A4043");
+            foreach (var l in letters) l.Key.Color = l.Key.AmbientColor = name == "Black" && (l.Value.Length == 1 || l.Value == "View" || l.Value == "Menu") ? pale : ink;
             foreach (var p in parts.Values)
             {
                 string n = p.Name; p.On = -1;
@@ -359,28 +363,56 @@ namespace PadTuner
         }
     }
 
-    // One window onto the model. Drag to turn it, double-click to put it back.
+    // The window onto the model. Drag to turn it freely, scroll to zoom, or turn it to one of the named sides.
     public class SolidView : Border
     {
         readonly PadSolid solid; readonly Viewport3D view = new Viewport3D { ClipToBounds = true }; readonly PerspectiveCamera camera = new PerspectiveCamera { LookDirection = new Vector3D(0, 0, -1), UpDirection = new Vector3D(0, 1, 0), FieldOfView = 20 };
-        readonly AxisAngleRotation3D pitch = new AxisAngleRotation3D(new Vector3D(1, 0, 0), 0), yaw = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0);
-        readonly double home, tall; Point from; bool dragging, moved; string hover;
-        public event Action<string> Pick, Hovered;
+        readonly QuaternionRotation3D turn = new QuaternionRotation3D(); readonly Point3D middle = new Point3D(0, 2, -24);
+        Point from; bool dragging, moved; string hover; double zoom = 1;
+        public event Action<string> Pick, Hovered, Turned;
+        // The side being shown, or null after turning it by hand.
+        public string Side { get; private set; }
 
-        public SolidView(PadSolid solid, double angle, double tall, Point3D middle)
+        public SolidView(PadSolid solid)
         {
-            this.solid = solid; home = angle; this.tall = tall; pitch.Angle = angle;
-            var t = new Transform3DGroup(); t.Children.Add(new TranslateTransform3D(-middle.X, -middle.Y, -middle.Z)); t.Children.Add(new RotateTransform3D(pitch)); t.Children.Add(new RotateTransform3D(yaw));
+            this.solid = solid;
+            var t = new Transform3DGroup(); t.Children.Add(new TranslateTransform3D(-middle.X, -middle.Y, -middle.Z)); t.Children.Add(new RotateTransform3D(turn));
             var lights = new Model3DGroup(); lights.Children.Add(new AmbientLight(Color.FromRgb(92, 94, 98))); lights.Children.Add(new DirectionalLight(Color.FromRgb(150, 148, 142), new Vector3D(0.35, -0.75, -0.75))); lights.Children.Add(new DirectionalLight(Color.FromRgb(52, 56, 64), new Vector3D(-0.7, 0.2, -0.6)));
             view.Children.Add(new ModelVisual3D { Content = lights }); view.Children.Add(new ModelVisual3D { Content = solid.Model, Transform = t });
             view.Camera = camera; view.IsHitTestVisible = false; Child = view; Background = Brushes.Transparent; Cursor = Cursors.Hand;
-            ToolTip = "Drag to turn. Double-click to put it back. Click a button to change what it does.";
-            SizeChanged += (s, e) => Fit();
+            ToolTip = "Drag to turn. Scroll to zoom. Double-click to put it back. Click a button to change what it does.";
+            SizeChanged += (s, e) => Fit(); Side = "Front"; turn.Quaternion = Facing(Side);
         }
+
+        // Left stays left on every side, so the back runs from bottom to top.
+        static Quaternion Facing(string side) { return new Quaternion(new Vector3D(1, 0, 0), side == "Back" ? 143 : side == "Top" ? 82 : 8); }
+
+        public void Face(string side, bool smooth)
+        {
+            var now = turn.Quaternion; var to = Facing(side); turn.BeginAnimation(QuaternionRotation3D.QuaternionProperty, null);
+            if (smooth && SystemParameters.ClientAreaAnimation)
+            {
+                turn.Quaternion = to;
+                turn.BeginAnimation(QuaternionRotation3D.QuaternionProperty, new QuaternionAnimation(now, to, TimeSpan.FromMilliseconds(420)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }, FillBehavior = FillBehavior.Stop });
+            }
+            else turn.Quaternion = to;
+            SetSide(side);
+        }
+        void SetSide(string side) { if (side == Side) return; Side = side; if (Turned != null) Turned(side); }
+
+        // Turns only when the named control faces away.
+        public void Reveal(string name)
+        {
+            bool back = name == "PL" || name == "PR", shoulder = name == "LB" || name == "RB" || name == "LT" || name == "RT", top = shoulder || name == "L4" || name == "R4";
+            var q = (Quaternion)turn.GetAnimationBaseValue(QuaternionRotation3D.QuaternionProperty); var m = new Matrix3D(); m.Rotate(q);
+            var facing = m.Transform(back ? new Vector3D(0, 0, -1) : top ? new Vector3D(0, 1, 0) : new Vector3D(0, 0, 1));
+            if (facing.Z < (shoulder ? 0.1 : 0.3)) Face(back ? "Back" : top ? "Top" : "Front", true);
+        }
+
         void Fit()
         {
             if (ActualWidth < 10 || ActualHeight < 10) return;
-            double wide = Math.Max(396, tall * ActualWidth / ActualHeight); camera.Position = new Point3D(0, 0, wide / 2 / Math.Tan(camera.FieldOfView * Math.PI / 360) + 40);
+            double wide = Math.Max(384, 290 * ActualWidth / ActualHeight) / zoom; camera.Position = new Point3D(0, 0, wide / 2 / Math.Tan(camera.FieldOfView * Math.PI / 360) + 40);
         }
         string Hit(Point p)
         {
@@ -390,24 +422,30 @@ namespace PadTuner
         }
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
         {
-            if (e.ClickCount == 2) { pitch.Angle = home; yaw.Angle = 0; moved = true; return; }
+            if (e.ClickCount == 2) { zoom = 1; Fit(); Face(Side ?? "Front", true); return; }
             from = e.GetPosition(this); dragging = CaptureMouse(); moved = false;
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             var p = e.GetPosition(this);
-            if (dragging)
-            {
-                if (!moved && (p - from).Length < 4) return;
-                moved = true; yaw.Angle += (p.X - from.X) * 0.5; pitch.Angle += (p.Y - from.Y) * 0.5; from = p; return;
-            }
-            Hover(Hit(p));
+            if (!dragging) { Hover(Hit(p)); return; }
+            var by = p - from; if (!moved && by.Length < 4) return;
+            moved = true; TurnBy(by);
+            from = p;
+        }
+        // Turned around the screen's own axes, so it follows the pointer from any side.
+        public void TurnBy(Vector by)
+        {
+            if (by.Length == 0) return;
+            var now = turn.Quaternion; turn.BeginAnimation(QuaternionRotation3D.QuaternionProperty, null);
+            var q = new Quaternion(new Vector3D(by.Y, by.X, 0), by.Length * 0.5) * now; q.Normalize(); turn.Quaternion = q; SetSide(null);
         }
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             if (!dragging) return; ReleaseMouseCapture();
             if (!moved) { var n = Hit(e.GetPosition(this)); if (n != null && Pick != null) Pick(n); }
         }
+        protected override void OnMouseWheel(MouseWheelEventArgs e) { zoom = Num.Clamp(zoom * Math.Pow(1.1, e.Delta / 120.0), 0.8, 2.5); Fit(); e.Handled = true; }
         protected override void OnLostMouseCapture(MouseEventArgs e) { dragging = false; }
         protected override void OnMouseLeave(MouseEventArgs e) { Hover(null); }
         void Hover(string n) { if (n == hover) return; hover = n; if (Hovered != null) Hovered(n); }
