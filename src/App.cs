@@ -94,7 +94,7 @@ namespace PadTuner
                 tabs = F<TabControl>("Tabs"); status = F<TextBlock>("Status"); note = F<TextBlock>("MapNote"); dot = F<Ellipse>("Dot");
                 BuildLive(); BuildSticks(); BuildButtons(); BuildRumble(); BuildProfile(); BuildTop(); BuildSettings(); ProfileFiles();
                 var names = store.List();
-                LoadProfile(names.Contains("Default") ? "Default" : names[0]);
+                LoadProfile(names.FirstOrDefault(n => string.Equals(n, prefs.LastProfile, StringComparison.OrdinalIgnoreCase)) ?? (names.Contains("Default") ? "Default" : names[0]));
                 if (profile == null) return;
 
                 idle = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(33) };
@@ -438,7 +438,7 @@ namespace PadTuner
 
         void StickMode(ComboBox c, string[] ids, Func<StickSettings> s)
         {
-            c.SelectionChanged += (a, e) => { if (!loading && c.SelectedIndex >= 0) { s().Mode = ids[c.SelectedIndex]; Changed(); } };
+            c.SelectionChanged += (a, e) => { if (!loading && c.SelectedIndex >= 0) { s().Mode = ids[c.SelectedIndex]; profile.SticksChosen = true; Changed(); headerDirty = true; } };
             refresh.Add(() => c.SelectedIndex = Array.IndexOf(ids, s().Mode));
         }
 
@@ -538,7 +538,7 @@ namespace PadTuner
             {
                 if (store.List().Count < 2) { F<TextBlock>("ProfNote").Text = "This is your only profile, so it stays."; return; }
                 string gone = profile.Name; if (!FlushProfile()) return;
-                engine.StopAll(); store.Remove(gone); LoadProfile(store.List()[0]);
+                engine.StopAll(); store.Remove(gone); LoadProfile(store.List()[0]); Remember();
                 F<TextBlock>("ProfNote").Text = gone + " was moved to the removed folder.";
             };
             F<Button>("OpenFolder").Click += (s, e) => Process.Start(store.Folder);
@@ -558,7 +558,7 @@ namespace PadTuner
                     loading = true; F<ComboBox>("Profiles").SelectedItem = profile.Name; loading = false;
                     return;
                 }
-                engine.StopAll(); LoadProfile(n);
+                engine.StopAll(); LoadProfile(n); Remember();
             };
             F<Button>("NewProfile").Click += (s, e) => { F<Popup>("NamePop").IsOpen = true; F<TextBox>("NameBox").Text = ""; F<TextBlock>("NameError").Text = ""; F<TextBox>("NameBox").Focus(); };
             F<Button>("NameOk").Click += (s, e) => CreateProfile();
@@ -581,7 +581,14 @@ namespace PadTuner
             if (store.Exists(n)) { F<TextBlock>("NameError").Text = "That name is already used."; return; }
             if (!FlushProfile()) return;
             var p = profile.Copy(); p.Name = n; p.Apps.Clear(); store.Save(p);
-            F<Popup>("NamePop").IsOpen = false; engine.StopAll(); LoadProfile(n);
+            F<Popup>("NamePop").IsOpen = false; engine.StopAll(); LoadProfile(n); Remember();
+        }
+        // Opens the profile you chose again next time. Automatic switching does not count as choosing.
+        void Remember()
+        {
+            if (demo || prefs.LastProfile == profile.Name) return;
+            prefs.LastProfile = profile.Name;
+            try { prefs.Save(prefPath); } catch (Exception) { /* only the next start is affected */ }
         }
 
         // ---- modes ----
@@ -600,7 +607,7 @@ namespace PadTuner
             starting = true; desired = mode; queuedTicket = -1; headerDirty = true;
             try
             {
-                if (mode == "Keyboard" && profile.Left.Mode == "None" && profile.Right.Mode == "None" && profile.Buttons.Count == 0) UseStickMouse();
+                if (mode == "Keyboard" && profile.NeedsPointer()) { profile.UsePointer(); Refresh(); Changed(); }
                 int request = engine.Generation;
                 await Task.Run(() =>
                 {
@@ -695,7 +702,7 @@ namespace PadTuner
         void LoadProfile(string name)
         {
             if (engine.Calibrating) CancelCalibration();
-            measuring = false;
+            measuring = false; headerDirty = true;
             F<TextBlock>("DriftResult").Text = "";
             Profile p; string text = "Autosave on";
             bool recovered;
@@ -724,7 +731,7 @@ namespace PadTuner
 
         void ResetDiagnostics()
         {
-            measuring = false;
+            measuring = false; headerDirty = true;
             F<TextBlock>("DriftResult").Text = "";
             preview.Reset();
         }
@@ -878,7 +885,7 @@ namespace PadTuner
             F<Button>("ResetCal").IsEnabled = !cal;
             F<Button>("Drift").IsEnabled = !demo && s.Connected && !cal;
             F<Button>("StickMouse").IsEnabled = free;
-            note.Text = demo ? "Preview only" : starting ? "Starting mode... Select Off to cancel." : stopping ? "Removing virtual controller..." : map ? "Hold View and Menu to turn off." : gm ? "In your game, choose controller " + (slot + 1) + "." : err != "" ? err : hotError != "" ? hotError : !s.Connected ? "Connect the controller to choose a mode." : "";
+            note.Text = demo ? "Preview only" : starting ? "Starting mode... Select Off to cancel." : stopping ? "Removing virtual controller..." : map ? (profile.Left.Mode == "None" && profile.Right.Mode == "None" ? "No stick is set to do anything. Choose one under Buttons." : "Hold View and Menu to turn off.") : gm ? "In your game, choose controller " + (slot + 1) + "." : err != "" ? err : hotError != "" ? hotError : !s.Connected ? "Connect the controller, or press a button to wake it." : "";
             bool wireless = s.Connected && s.Slot == PadSources.BluetoothSlot; foreach (var b in tests) b.IsEnabled = !demo && s.Connected && !wireless && profile.RumbleMode != "Off";
             var why = F<TextBlock>("RumbleNote"); why.Text = Why.Vibration(s.Connected, wireless, profile.RumbleMode); why.Visibility = why.Text == "" ? Visibility.Collapsed : Visibility.Visible;
             reached = s.Connected; overBluetooth = wireless; F<TextBlock>("ExtraNote").Text = Why.Extra(reached, overBluetooth);

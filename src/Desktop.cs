@@ -383,7 +383,7 @@ namespace PadTuner
                 try
                 {
                     var imported = store.Import(dialog.FileName);
-                    engine.StopAll(); LoadProfile(imported.Name);
+                    engine.StopAll(); LoadProfile(imported.Name); Remember();
                     F<TextBlock>("ProfNote").Text = "Imported " + imported.Name + ". Both modes are off.";
                 }
                 catch (Exception ex) { F<TextBlock>("ProfNote").Text = "Import failed. " + ex.Message; }

@@ -12,6 +12,9 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
+// Windows parts are loaded from the Windows folder only, never from a file placed next to the app.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 namespace PadTuner
 {
     public class StickSettings
@@ -129,6 +132,7 @@ namespace PadTuner
         public List<string> Turbo { get; set; }   // game mode: buttons that repeat while held
         public double TurboRate { get; set; }     // presses per second
         public bool SwapSticks { get; set; }      // game mode
+        public bool SticksChosen { get; set; }    // you chose what the sticks do in keyboard and mouse mode
         public string Shell { get; set; }         // colour of the picture: White, Black, Green or Own
         public string OwnColours { get; set; }    // the five colours used for Own, such as "#102030,..."
         public List<string> Apps { get; set; }    // programs that switch this profile on
@@ -152,6 +156,16 @@ namespace PadTuner
             if (RumbleMode != "Custom") return new Vec(Num.Clamp(l, 0, 1), Num.Clamp(r, 0, 1));
             if (RumbleSwap) { double t = l; l = r; r = t; }
             return new Vec(Num.Clamp(l * RumbleLeft, 0, 1), Num.Clamp(r * RumbleRight, 0, 1));
+        }
+
+        // Turning on keyboard and mouse mode should move the pointer straight away, unless you chose otherwise.
+        public bool NeedsPointer() { return !SticksChosen && Left.Mode == "None" && Right.Mode == "None"; }
+        public void UsePointer()
+        {
+            Left.Mode = "Mouse"; Right.Mode = "Scroll";
+            // Clicks are added only where that leaves your own choices alone.
+            if (!Buttons.ContainsValue("Mouse:Left") && !Buttons.ContainsKey("LT")) Buttons["LT"] = "Mouse:Left";
+            if (!Buttons.ContainsValue("Mouse:Right") && !Buttons.ContainsKey("RT")) Buttons["RT"] = "Mouse:Right";
         }
 
         // The name of a ready-made look, or your own five colours.
@@ -529,6 +543,7 @@ namespace PadTuner
         public bool Flat { get; set; }          // flat pictures instead of the 3D model
         public int Modifiers { get; set; }
         public int KeyCode { get; set; }
+        public string LastProfile { get; set; }   // opened again next time
         public Preferences() { Hotkey = true; Modifiers = 3; KeyCode = 'M'; }
         public Preferences Copy() { return (Preferences)MemberwiseClone(); }
 
@@ -1117,6 +1132,13 @@ namespace PadTuner
                         canScan = !plugging && retired == null && pad == null;
                     }
                     var s = pause || source < 0 ? State : read(source);
+                    // Without a virtual controller the app can safely follow you from Bluetooth to the adapter, or back. Other controllers are ignored.
+                    if (retry && !pause && canScan && !s.Connected && now - scan > 0.5)
+                    {
+                        scan = now;
+                        for (int i = 0; i < 5 && !s.Connected; i++) if ((i == PadSources.BluetoothSlot) != (source == PadSources.BluetoothSlot)) s = read(i);
+                        if (s.Connected) source = s.Slot;
+                    }
                     if (!pause && source < 0 && canScan && now - scan > 1)
                     {
                         scan = now;

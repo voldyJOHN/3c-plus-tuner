@@ -82,6 +82,7 @@ namespace PadTuner
             return c;
         }
 
+        sealed class Moves : IOutput { public int Count; public void Press(string id) { } public void Release(string id) { } public void Wheel(int c) { } public void Scroll(int d) { } public void Move(int x, int y) { Interlocked.Increment(ref Count); } }
         static bool Until(Func<bool> condition) { return SpinWait.SpinUntil(condition, 2500); }
 
         static void Dropout(bool game, string reason)
@@ -349,6 +350,22 @@ namespace PadTuner
                     {
                         run.SetProfile(new Profile()); Until(() => run.State.Connected); run.TestRumble(0.5, 0.5, 0.9, "Pulse"); Thread.Sleep(1200);
                         lock (gateway) Ok(felt.Count(v => v.X == 0.5 && v.Y == 0.5) == 2 && felt.Count > 3 && felt.Last().X == 0 && felt.Last().Y == 0, "a pulse test beats twice and then stops");
+                    }
+                }
+                {
+                    var plain = new Profile(); plain.Buttons["LT"] = "Mouse:Right"; plain.Buttons["A"] = "Key:32";
+                    Ok(plain.NeedsPointer(), "mapped buttons do not stop the pointer being set up"); plain.UsePointer();
+                    Ok(plain.Left.Mode == "Mouse" && plain.Buttons["LT"] == "Mouse:Right" && !plain.Buttons.ContainsKey("RT") && plain.Buttons["A"] == "Key:32" && !plain.NeedsPointer(), "setting up the pointer keeps your own buttons");
+                    plain.Left.Mode = plain.Right.Mode = "None"; plain.SticksChosen = true; Ok(!plain.NeedsPointer(), "sticks you turned off stay off");
+                }
+                {
+                    int place = 4; var moved = new Moves();
+                    using (var run = new Engine(i => new PadState { Connected = i == Volatile.Read(ref place), Slot = i, LX = 1 }, moved, () => false))
+                    {
+                        var plain = new Profile(); plain.UsePointer(); run.SetProfile(plain); Until(() => run.State.Connected); run.StartMapping(run.Generation);
+                        Ok(Until(() => Volatile.Read(ref moved.Count) > 5), "the left stick moves the pointer");
+                        Volatile.Write(ref place, 0); Until(() => run.Waiting); int had = Volatile.Read(ref moved.Count);
+                        Ok(Until(() => run.Mapping && run.State.Slot == 0) && Until(() => Volatile.Read(ref moved.Count) > had + 5), "the pointer keeps working after moving from Bluetooth to the adapter");
                     }
                 }
                 var own = new Profile { Shell = "Own", OwnColours = Palette.With("Black", 1, "#FF0000") }; own.Clean();

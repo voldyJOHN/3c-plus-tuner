@@ -43,6 +43,7 @@ This runs the checks and then makes `3C+ Tuner.exe`, using the C# compiler that 
 ## Good to know
 
 - **It does not change your controller.** It reads input and sends normal vibration through Windows. It contains no firmware or 8BitDo configuration commands.
+- **Windows that run as administrator** ignore the keyboard and mouse output, because Windows protects them from ordinary programs.
 - **L4, R4, PL and PR** have no signal of their own over the 2.4 GHz adapter. There they can only copy other buttons: hold the extra button with the one to copy, then press the square button on the controller. Over Bluetooth the controller reports them separately, so this app can map them like any other button. Vibration is not available over Bluetooth.
 - **The square and star buttons** work inside the controller, for copying buttons and turbo. This app cannot read them.
 - **Two controllers in Game mode.** Games can see both the real and the virtual controller. If a game reacts twice, choose the virtual one in its settings. Games that read the real controller also see the View, Menu and D-pad presses used for switching.

@@ -65,7 +65,7 @@ namespace PadTuner
             if (size > buffer.Length) buffer = new byte[size];
             if (GetRawInputData(input, 0x10000003, buffer, ref size, head) != size || BitConverter.ToUInt32(buffer, 0) != 2) return;
             var from = IntPtr.Size == 8 ? new IntPtr(BitConverter.ToInt64(buffer, 8)) : new IntPtr(BitConverter.ToInt32(buffer, 8));
-            if (from != device) { if (device != IntPtr.Zero || !Ours(from)) return; device = from; }
+            if (from != device) { if (!Ours(from)) return; device = from; }
             int each = BitConverter.ToInt32(buffer, (int)head), count = BitConverter.ToInt32(buffer, (int)head + 4);
             if (each < 1 || count < 1 || (long)each * count > size - head - 8) return;
             // Several reports can arrive together. Handle every one, so a quick press is not lost.
