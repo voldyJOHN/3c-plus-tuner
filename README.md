@@ -26,7 +26,7 @@ An unofficial Windows app, not made by 8BitDo. It tunes the sticks and triggers,
 - Windows 10 or 11, 64-bit. The .NET Framework 4.8 it uses is included in current versions.
 - [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases), for Game mode only. Its project is retired but the last release still works. Everything else runs without it.
 
-The app reads any controller that Windows sees as an Xbox controller. Only the 3C+ over its 2.4 GHz adapter has been tried. It can also listen to a 3C+ connected by Bluetooth. That part is new and has not been tried with a real controller, and 8BitDo lists Bluetooth for Android only.
+The app reads any controller that Windows sees as an Xbox controller. The 3C+ has been tried over its 2.4 GHz adapter, and its buttons are also read over Bluetooth on Windows 11, although 8BitDo lists Bluetooth for Android only.
 
 ## Build it
 
@@ -41,7 +41,7 @@ This runs the checks and then makes `3C+ Tuner.exe`, using the C# compiler that 
 ## Good to know
 
 - **It does not change your controller.** It reads input and sends normal vibration through Windows. It contains no firmware or 8BitDo configuration commands.
-- **L4, R4, PL and PR** have no signal of their own over the 2.4 GHz adapter. There they can only copy other buttons: hold the extra button with the one to copy, then press the square button on the controller. Over Bluetooth the controller reports them separately, so this app is made to map them like any other button. Vibration is not available over Bluetooth.
+- **L4, R4, PL and PR** have no signal of their own over the 2.4 GHz adapter. There they can only copy other buttons: hold the extra button with the one to copy, then press the square button on the controller. Over Bluetooth the controller reports them separately, so this app can map them like any other button. Vibration is not available over Bluetooth.
 - **The square and star buttons** work inside the controller, for copying buttons and turbo. This app cannot read them.
 - **Two controllers in Game mode.** Games can see both the real and the virtual controller. If a game reacts twice, choose the virtual one in its settings. Games that read the real controller also see the View, Menu and D-pad presses used for switching.
 - **Anti-cheat.** Some games do not allow virtual controllers or remapping, so check the rules of your game first.

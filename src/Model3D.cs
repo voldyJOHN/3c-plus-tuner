@@ -73,7 +73,7 @@ namespace PadTuner
         // A slab with rounded edges: the outline runs from z 'low' to 'high', and both faces are softened by 'round'.
         public static MeshGeometry3D Slab(Geometry shape, double low, double high, double round)
         {
-            var p = Outline(shape, 0.35); var m = new MeshGeometry3D(); int n = p.Count, steps = 4;
+            var p = Outline(shape, 0.03); var m = new MeshGeometry3D(); int n = p.Count, steps = 6;
             var rings = new List<Tuple<double, double>>();   // inset, z
             for (int i = 0; i <= steps; i++) { double a = Math.PI / 2 * i / steps; rings.Add(Tuple.Create(round * (1 - Math.Sin(a)), low + round * (1 - Math.Cos(a)))); }
             for (int i = 0; i <= steps; i++) { double a = Math.PI / 2 * i / steps; rings.Add(Tuple.Create(round * (1 - Math.Cos(a)), high - round * (1 - Math.Sin(a)))); }
@@ -99,7 +99,7 @@ namespace PadTuner
         // A round part. The profile is radius, height pairs from the outside bottom to the middle of the top.
         public static MeshGeometry3D Round(Point at, double z, params double[] profile)
         {
-            const int parts = 40; var m = new MeshGeometry3D(); int rows = profile.Length / 2;
+            const int parts = 72; var m = new MeshGeometry3D(); int rows = profile.Length / 2;
             for (int r = 0; r < rows; r++) for (int i = 0; i < parts; i++)
             {
                 double a = 2 * Math.PI * i / parts;
@@ -117,7 +117,7 @@ namespace PadTuner
         static double Grip(double y) { double t = Num.Clamp((y - 165) / 125, 0, 1); return t * t * (3 - 2 * t); }
         static double Dome(double edge, double y)
         {
-            double t = Num.Clamp(edge / (12 + 22 * Num.Clamp((y - 50) / 60, 0, 1)), 0, 1); return Math.Pow(1 - Math.Pow(1 - t, 2.5), 1 / 2.5);
+            double t = Num.Clamp(edge / Rim(y), 0, 1); return Math.Pow(1 - Math.Pow(1 - t, 2.5), 1 / 2.5);
         }
         public static double Front(double edge, double y) { return 28 * Dome(edge, y) - 34 * Grip(y); }
         public static double Back(double edge, double y) { return -(50 + 8 * Grip(y)) * Dome(edge, y) - 34 * Grip(y); }
@@ -133,35 +133,77 @@ namespace PadTuner
             return best;
         }
 
-        // Covers a shape with a fine grid. 'map' places each point from its position and its distance to the edge.
-        static void Sheet(MeshGeometry3D m, Geometry shape, double step, Func<Point, double, Point3D> map, bool front)
+        static bool Contains(List<Point> p, Point q)
         {
-            var outline = Outline(shape, 0.2); var box = shape.Bounds; int w = (int)Math.Ceiling(box.Width / step) + 3, h = (int)Math.Ceiling(box.Height / step) + 3;
-            var inside = new bool[w, h]; var index = new int[w, h]; var spot = new Point[w, h];
-            for (int x = 0; x < w; x++) for (int y = 0; y < h; y++) { spot[x, y] = new Point(box.X + (x - 1) * step, box.Y + (y - 1) * step); inside[x, y] = shape.FillContains(spot[x, y]); index[x, y] = -1; }
+            bool on = false;
+            for (int i = 0, j = p.Count - 1; i < p.Count; j = i++) if ((p[i].Y > q.Y) != (p[j].Y > q.Y) && q.X < (p[j].X - p[i].X) * (q.Y - p[i].Y) / (p[j].Y - p[i].Y) + p[i].X) on = !on;
+            return on;
+        }
+        // Covers a shape: fine rings follow the outline for the width of 'band', where the surface bends most, and a grid fills the middle.
+        // 'map' places each point from its position and its distance to the edge. Every point gets the true direction
+        // of the surface, so the shading has no facets.
+        static void Sheet(MeshGeometry3D m, Geometry shape, double step, Func<Point, double, Point3D> map, double band, bool front)
+        {
+            var outline = Outline(shape, 0.02); int first = m.TriangleIndices.Count;
+            Func<Point, Vector, double, int> put = (near, into, edge) =>
+            {
+                const double d = 0.02; var q = near + into * edge; var side = new Vector(-into.Y, into.X) * d; double low = Math.Max(0, edge - d), high = edge + d;
+                m.Positions.Add(map(q, edge));
+                var n = Vector3D.CrossProduct(map(q + side, edge) - map(q - side, edge), map(near + into * high, high) - map(near + into * low, low)); if (n.Length > 0) n.Normalize(); m.Normals.Add(n);
+                return m.Positions.Count - 1;
+            };
+
+            var at = new List<Point>(); var inward = new List<Vector>(); int count = outline.Count;
+            Func<int, Vector> line = i => { var v = outline[(i + 1) % count] - outline[i % count]; v.Normalize(); return new Vector(-v.Y, v.X); };
+            for (int i = 0; i < count; i++)
+            {
+                Point from = outline[i], to = outline[(i + 1) % count]; Vector n = line(i + count - 1) + line(i), next = line(i) + line(i + 1); n.Normalize(); next.Normalize();
+                int parts = (int)Math.Ceiling((to - from).Length / step);
+                for (int k = 0; k < parts; k++) { double t = (double)k / parts; var v = n * (1 - t) + next * t; v.Normalize(); at.Add(from + (to - from) * t); inward.Add(v); }
+            }
+            const int rings = 14; int begin = m.Positions.Count, round = at.Count;
+            // The last ring reaches a little under the grid, so no gap can show.
+            for (int r = 0; r <= rings; r++) for (int i = 0; i < round; i++) put(at[i], inward[i], r == rings ? band * 1.1 : band * Math.Pow((double)r / (rings - 1), 2.2));
+            for (int r = 0; r < rings; r++) for (int i = 0; i < round; i++)
+            {
+                int a = begin + r * round + i, b = begin + r * round + (i + 1) % round, c = a + round, d = b + round;
+                if (front) { Add(m, a, c, b); Add(m, b, c, d); } else { Add(m, a, b, c); Add(m, b, d, c); }
+            }
+
+            var box = shape.Bounds; int w = (int)Math.Ceiling(box.Width / step) + 2, h = (int)Math.Ceiling(box.Height / step) + 2;
+            var deep = new double[w, h]; var index = new int[w, h]; var spot = new Point[w, h]; var close = new Point[w, h];
+            for (int x = 0; x < w; x++) for (int y = 0; y < h; y++) { spot[x, y] = new Point(box.X + (x - 0.37) * step, box.Y + (y - 0.37) * step); deep[x, y] = Contains(outline, spot[x, y]) ? Edge(outline, spot[x, y], out close[x, y]) : 0; index[x, y] = -1; }
             for (int x = 0; x < w; x++) for (int y = 0; y < h; y++)
             {
-                Point near; double edge = Edge(outline, spot[x, y], out near);
-                if (!inside[x, y])
+                if (deep[x, y] == 0) continue;
+                if (deep[x, y] < band)
                 {
                     bool touches = false;
-                    for (int i = Math.Max(0, x - 1); i <= Math.Min(w - 1, x + 1); i++) for (int j = Math.Max(0, y - 1); j <= Math.Min(h - 1, y + 1); j++) touches |= inside[i, j];
+                    for (int i = Math.Max(0, x - 1); i <= Math.Min(w - 1, x + 1); i++) for (int j = Math.Max(0, y - 1); j <= Math.Min(h - 1, y + 1); j++) touches |= deep[i, j] >= band;
                     if (!touches) continue;
-                    spot[x, y] = near; edge = 0;
                 }
-                index[x, y] = m.Positions.Count; m.Positions.Add(map(spot[x, y], edge));
+                var into = spot[x, y] - close[x, y]; if (into.Length < 1e-4) continue; into.Normalize(); index[x, y] = put(close[x, y], into, Math.Max(band, deep[x, y]));
             }
             for (int x = 0; x + 1 < w; x++) for (int y = 0; y + 1 < h; y++)
             {
                 int a = index[x, y], b = index[x + 1, y], c = index[x, y + 1], d = index[x + 1, y + 1];
-                if (!(inside[x, y] || inside[x + 1, y] || inside[x, y + 1] || inside[x + 1, y + 1])) continue;
+                if (Math.Max(Math.Max(deep[x, y], deep[x + 1, y]), Math.Max(deep[x, y + 1], deep[x + 1, y + 1])) < band) continue;
                 if (a >= 0 && b >= 0 && c >= 0) { if (front) Add(m, a, c, b); else Add(m, a, b, c); }
                 if (b >= 0 && c >= 0 && d >= 0) { if (front) Add(m, b, c, d); else Add(m, b, d, c); }
             }
+            // The directions all agree with each other, so one vote settles whether they point out or in.
+            double vote = 0; int start = m.Positions.Count;
+            for (int i = first; i < m.TriangleIndices.Count; i += 3)
+            {
+                int a = m.TriangleIndices[i], b = m.TriangleIndices[i + 1], c = m.TriangleIndices[i + 2]; start = Math.Min(start, Math.Min(a, Math.Min(b, c)));
+                vote += Vector3D.DotProduct(Vector3D.CrossProduct(m.Positions[b] - m.Positions[a], m.Positions[c] - m.Positions[a]), m.Normals[a]);
+            }
+            if (vote < 0) for (int i = start; i < m.Normals.Count; i++) m.Normals[i] = -m.Normals[i];
         }
+        static double Rim(double y) { return 12 + 22 * Num.Clamp((y - 50) / 60, 0, 1); }
         public static MeshGeometry3D Shell(Geometry body, bool front)
         {
-            var m = new MeshGeometry3D(); Sheet(m, body, 4, (p, e) => At(p.X, p.Y, front ? Front(e, p.Y) : Back(e, p.Y)), front); return Finish(m);
+            var m = new MeshGeometry3D(); Sheet(m, body, 2.4, (p, e) => At(p.X, p.Y, front ? Front(e, p.Y) : Back(e, p.Y)), 10, front); return Finish(m);
         }
 
         // Where the top edge of the body is at a given x.
@@ -179,8 +221,8 @@ namespace PadTuner
         public static MeshGeometry3D OnTop(Geometry shape, List<Point> outline, Func<double, double> height)
         {
             var m = new MeshGeometry3D(); Func<double, double, double> round = (e, size) => { double t = Num.Clamp(e / size, 0, 1); return Math.Sqrt(1 - (1 - t) * (1 - t)); };
-            Sheet(m, shape, 2, (p, e) => At(p.X, Top(outline, p.X) - height(p.Y) * round(e, 4.5) + 2 * (1 - round(e, 4.5)), -p.Y), false);
-            Sheet(m, shape, 3, (p, e) => At(p.X, Top(outline, p.X) + 2 + 12 * round(e, 9), -p.Y), true);
+            Sheet(m, shape, 1.2, (p, e) => At(p.X, Top(outline, p.X) - height(p.Y) * round(e, 4.5) + 2 * (1 - round(e, 4.5)), -p.Y), shape.Bounds.Height / 11, false);
+            Sheet(m, shape, 2, (p, e) => At(p.X, Top(outline, p.X) + 2 + 12 * round(e, 9), -p.Y), Math.Min(3, shape.Bounds.Height / 4), true);
             return Finish(m);
         }
         // A flat label. 'across' and 'up' give its direction and half size.
@@ -243,15 +285,15 @@ namespace PadTuner
 
         public PadSolid(Geometry body, Geometry cross, Geometry star)
         {
-            var outline = Mesh.Outline(body, 0.4); Point skip;
+            var outline = Mesh.Outline(body, 0.01); Point skip;
             Func<double, double, double> front = (x, y) => Mesh.Front(Mesh.Edge(outline, new Point(x, y), out skip), y), back = (x, y) => Mesh.Back(Mesh.Edge(outline, new Point(x, y), out skip), y);
             var dark = Ink.B("#16191B"); var metal = Ink.B("#3A4043"); var X = new Vector3D(1, 0, 0); var Y = new Vector3D(0, 1, 0); var Z = new Vector3D(0, 0, 1); var In = new Vector3D(0, 0, -3);
             Fixed(Mesh.Shell(body, true), shell, 0.16); Fixed(Mesh.Shell(body, false), shell, 0.16);
 
             // Top edge: LB wraps around L4, and LT hangs below LB and flares out.
-            var lb = Ink.G("M 82,-9 C 92,-14 112,-15 150,-15 Q 155,-15 155,-10 L 155,1 Q 155,5 150,5 L 134,5 Q 124,5 124,14 L 124,16 Q 124,18 121,18 L 80,18 Q 76,18 76,13 L 76,0 Q 77,-5 82,-9 Z");
+            var lb = Ink.G("M 82,-9 C 92,-14 112,-15 150,-15 Q 155,-15 155,-10 L 155,1 Q 155,5 150,5 L 134,5 Q 124,5 124,12 Q 124,18 118,18 L 80,18 Q 76,18 76,13 L 76,0 Q 77,-5 82,-9 Z");
             var l4 = Ink.G("M 133,8 L 150,8 Q 155,8 155,13 L 155,24 Q 155,32 147,32 L 132,32 Q 127,32 127,27 L 127,14 Q 127,8 133,8 Z");
-            var lt = Ink.G("M 80,21 L 121,21 Q 124,21 124,24 L 124,54 C 124,68 114,75 100,75 C 86,75 77,68 77,54 L 77,24 Q 77,21 80,21 Z");
+            var lt = Ink.G("M 83,21 L 118,21 Q 124,21 124,27 L 124,54 C 124,68 114,75 100,75 C 86,75 77,68 77,54 L 77,27 Q 77,21 83,21 Z");
             var pl = PadView.Paddle;
             Func<double, double> flat5 = v => 5, flare = v => 5 + 20 * Math.Pow(Num.Clamp((v - 21) / 54, 0, 1), 2);
             foreach (bool left in new[] { true, false })
