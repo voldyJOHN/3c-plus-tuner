@@ -139,7 +139,7 @@
   </Window.Resources>
 
   <Grid Background="{DynamicResource Bg}">
-    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Grid.ColumnDefinitions><ColumnDefinition Width="40*" MaxWidth="560"/><ColumnDefinition Width="60*"/></Grid.ColumnDefinitions>
 
     <Border Grid.ColumnSpan="2" Padding="24,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
@@ -147,7 +147,7 @@
         <Image x:Name="Logo" Width="36" Height="36" Margin="0,0,12,0"/>
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="3C+ Tuner" FontSize="16" FontWeight="SemiBold"/>
-          <StackPanel Orientation="Horizontal"><Ellipse x:Name="Dot" Width="7" Height="7" VerticalAlignment="Center" Margin="1,1,7,0"/><TextBlock x:Name="Status" Foreground="{DynamicResource Muted}"/></StackPanel>
+          <TextBlock x:Name="Status" Foreground="{DynamicResource Muted}"/>
         </StackPanel>
         <Border DockPanel.Dock="Right" Style="{StaticResource SegBox}" VerticalAlignment="Center"><StackPanel Orientation="Horizontal">
           <RadioButton x:Name="ModeOff" AutomationProperties.Name="Output off" Content="Off" Style="{StaticResource Seg}" ToolTip="The controller works as it normally does."/>
@@ -157,7 +157,11 @@
       </DockPanel>
     </Border>
 
-    <Grid Grid.Row="1" Margin="24,18,12,20">
+    <Border Grid.Row="2" Grid.ColumnSpan="2" Padding="24,6" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+      <StackPanel Orientation="Horizontal"><Ellipse x:Name="Dot" Width="7" Height="7" VerticalAlignment="Center" Margin="1,1,7,0"/><TextBlock x:Name="LinkText" Foreground="{DynamicResource Muted}"/></StackPanel>
+    </Border>
+
+    <Grid Grid.Row="1" Margin="24,18,12,14">
       <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
       <Grid x:Name="SolidHost" Visibility="Collapsed"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
         <Border x:Name="SolidFront" Grid.Row="1"/>
@@ -178,7 +182,7 @@
       </StackPanel>
     </Grid>
 
-    <Grid Grid.Row="1" Grid.Column="1" Margin="20,18,24,16">
+    <Grid Grid.Row="1" Grid.Column="1" Margin="20,18,24,10">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
       <DockPanel Margin="0,0,0,18" LastChildFill="False">
         <ComboBox x:Name="Profiles" Width="180" AutomationProperties.Name="Profile" ToolTip="Choose a profile"/>

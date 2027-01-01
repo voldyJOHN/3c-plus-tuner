@@ -775,6 +775,11 @@ namespace PadTuner
         public static string Name(int slot) { return slot == BluetoothSlot ? "the Bluetooth controller" : "controller " + (slot + 1); }
         // How the controller is connected, or empty when Windows does not say.
         public static string Link(int slot) { return slot == BluetoothSlot ? "Bluetooth" : slot < 0 ? "" : LinkName(XInput.Product(slot)); }
+        // The 3C+ sends its battery level over Bluetooth only, so the other connections say where to find it.
+        public static string BatteryLine(bool connected, bool known, string battery)
+        {
+            return !connected ? "No controller found" : battery != "" ? char.ToUpper(battery[0]) + battery.Substring(1) : known ? "Battery level: Bluetooth only" : "Battery level not reported";
+        }
         public static string LinkName(uint product) { return product == 0x2DC82069 ? "2.4G adapter" : product == 0x2DC82066 ? "USB cable" : ""; }
         public static string Battery(int slot)
         {

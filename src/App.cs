@@ -882,8 +882,10 @@ namespace PadTuner
             headerDirty = false;
             lastFlags = flags; lastSource = s.Slot; lastGame = slot; lastRate = rate;
             lastError = err; lastBattery = bat; lastLink = by;
-            status.Text = s.Connected ? (by != "" ? "Connected by " + by : "Controller " + (s.Slot + 1) + " connected") + (bat == "" ? "" : ", " + bat) : "No controller found";
-            status.ToolTip = "Reads the controller " + rate + " times a second." + (!s.Connected ? "" : s.Slot == PadSources.BluetoothSlot ? "\nTime left appears after the battery has dropped by about 5% while connected." : bat == "" ? "\nThe battery level shows when the controller is connected by Bluetooth." : ""); System.Windows.Automation.AutomationProperties.SetHelpText(status, rate.ToString());
+            status.Text = PadSources.BatteryLine(s.Connected, by != "", bat);
+            status.ToolTip = s.Connected && s.Slot == PadSources.BluetoothSlot ? "Time left appears after the battery has dropped by about 5% while connected." : null;
+            var place = F<TextBlock>("LinkText"); place.Text = !s.Connected ? "Not connected" : by != "" ? "Connected by " + by : "Controller " + (s.Slot + 1) + " connected";
+            place.ToolTip = s.Connected ? "Reads the controller " + rate + " times a second" : null; System.Windows.Automation.AutomationProperties.SetHelpText(place, rate.ToString());
             dot.Fill = s.Connected ? Res("Good") : Res("Muted");
             syncing = true; off.IsChecked = !waiting && !starting && !map && !gm; game.IsChecked = gm; keys.IsChecked = map; syncing = false;
             bool free = s.Connected && !starting && !stopping && !cal;

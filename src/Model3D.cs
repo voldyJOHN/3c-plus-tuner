@@ -73,7 +73,7 @@ namespace PadTuner
         // A slab with rounded edges: the outline runs from z 'low' to 'high', and both faces are softened by 'round'.
         public static MeshGeometry3D Slab(Geometry shape, double low, double high, double round)
         {
-            var p = Outline(shape, 0.03); var m = new MeshGeometry3D(); int n = p.Count, steps = 6;
+            var p = Outline(shape, 0.08); var m = new MeshGeometry3D(); int n = p.Count, steps = 4;
             var rings = new List<Tuple<double, double>>();   // inset, z
             for (int i = 0; i <= steps; i++) { double a = Math.PI / 2 * i / steps; rings.Add(Tuple.Create(round * (1 - Math.Sin(a)), low + round * (1 - Math.Cos(a)))); }
             for (int i = 0; i <= steps; i++) { double a = Math.PI / 2 * i / steps; rings.Add(Tuple.Create(round * (1 - Math.Cos(a)), high - round * (1 - Math.Sin(a)))); }
@@ -99,7 +99,7 @@ namespace PadTuner
         // A round part. The profile is radius, height pairs from the outside bottom to the middle of the top.
         public static MeshGeometry3D Round(Point at, double z, params double[] profile)
         {
-            const int parts = 72; var m = new MeshGeometry3D(); int rows = profile.Length / 2;
+            const int parts = 56; var m = new MeshGeometry3D(); int rows = profile.Length / 2;
             for (int r = 0; r < rows; r++) for (int i = 0; i < parts; i++)
             {
                 double a = 2 * Math.PI * i / parts;
@@ -144,7 +144,7 @@ namespace PadTuner
         // of the surface, so the shading has no facets.
         static void Sheet(MeshGeometry3D m, Geometry shape, double step, Func<Point, double, Point3D> map, double band, bool front)
         {
-            var outline = Outline(shape, 0.02); int first = m.TriangleIndices.Count;
+            var outline = Outline(shape, 0.04); int first = m.TriangleIndices.Count;
             Func<Point, Vector, double, int> put = (near, into, edge) =>
             {
                 const double d = 0.02; var q = near + into * edge; var side = new Vector(-into.Y, into.X) * d; double low = Math.Max(0, edge - d), high = edge + d;
@@ -161,7 +161,7 @@ namespace PadTuner
                 int parts = (int)Math.Ceiling((to - from).Length / step);
                 for (int k = 0; k < parts; k++) { double t = (double)k / parts; var v = n * (1 - t) + next * t; v.Normalize(); at.Add(from + (to - from) * t); inward.Add(v); }
             }
-            const int rings = 14; int begin = m.Positions.Count, round = at.Count;
+            const int rings = 10; int begin = m.Positions.Count, round = at.Count;
             // The last ring reaches a little under the grid, so no gap can show.
             for (int r = 0; r <= rings; r++) for (int i = 0; i < round; i++) put(at[i], inward[i], r == rings ? band * 1.1 : band * Math.Pow((double)r / (rings - 1), 2.2));
             for (int r = 0; r < rings; r++) for (int i = 0; i < round; i++)
@@ -203,7 +203,7 @@ namespace PadTuner
         static double Rim(double y) { return 12 + 22 * Num.Clamp((y - 50) / 60, 0, 1); }
         public static MeshGeometry3D Shell(Geometry body, bool front)
         {
-            var m = new MeshGeometry3D(); Sheet(m, body, 2.4, (p, e) => At(p.X, p.Y, front ? Front(e, p.Y) : Back(e, p.Y)), 10, front); return Finish(m);
+            var m = new MeshGeometry3D(); Sheet(m, body, 4, (p, e) => At(p.X, p.Y, front ? Front(e, p.Y) : Back(e, p.Y)), 10, front); return Finish(m);
         }
 
         // Where the top edge of the body is at a given x.
@@ -221,8 +221,8 @@ namespace PadTuner
         public static MeshGeometry3D OnTop(Geometry shape, List<Point> outline, Func<double, double> height)
         {
             var m = new MeshGeometry3D(); Func<double, double, double> round = (e, size) => { double t = Num.Clamp(e / size, 0, 1); return Math.Sqrt(1 - (1 - t) * (1 - t)); };
-            Sheet(m, shape, 1.2, (p, e) => At(p.X, Top(outline, p.X) - height(p.Y) * round(e, 4.5) + 2 * (1 - round(e, 4.5)), -p.Y), shape.Bounds.Height / 11, false);
-            Sheet(m, shape, 2, (p, e) => At(p.X, Top(outline, p.X) + 2 + 12 * round(e, 9), -p.Y), Math.Min(3, shape.Bounds.Height / 4), true);
+            Sheet(m, shape, 2.2, (p, e) => At(p.X, Top(outline, p.X) - height(p.Y) * round(e, 4.5) + 2 * (1 - round(e, 4.5)), -p.Y), shape.Bounds.Height / 11, false);
+            Sheet(m, shape, 4, (p, e) => At(p.X, Top(outline, p.X) + 2 + 12 * round(e, 9), -p.Y), Math.Min(3, shape.Bounds.Height / 4), true);
             return Finish(m);
         }
         // A flat label. 'across' and 'up' give its direction and half size.
@@ -422,6 +422,8 @@ namespace PadTuner
             view.Children.Add(new ModelVisual3D { Content = lights }); view.Children.Add(new ModelVisual3D { Content = solid.Model, Transform = t });
             view.Camera = camera; view.IsHitTestVisible = false; Child = view; Background = Brushes.Transparent; Cursor = Cursors.Hand;
             ToolTip = "Drag to turn. Scroll to zoom. Double-click to put it back. Click a button to change what it does.";
+            // Drawn into a picture of its own size. Otherwise Windows smooths the edges over the whole window, which takes about 80 MB more.
+            Loaded += (s, e) => { var at = PresentationSource.FromVisual(this); if (at != null && at.CompositionTarget != null) view.CacheMode = new BitmapCache(at.CompositionTarget.TransformToDevice.M11); };
             SizeChanged += (s, e) => Fit(); Side = "Front"; turn.Quaternion = Facing(Side);
         }
 

@@ -16,7 +16,7 @@ An unofficial Windows app, not made by 8BitDo. It tunes the sticks and triggers,
 - **Vibration:** strength for each motor, swap and off. The test has five modes (steady, pulse, heartbeat, wave and build-up) and lasts 1 to 10 seconds.
 - **Profiles for your games:** give each profile one or more games and it loads when one of them is in front. You can import and export profiles.
 - **Save and Save as new:** changes save by themselves; Save does it at once, and Save as new keeps your settings as another profile in the drop-down list.
-- **Connection and battery:** the top line says whether you are on the 2.4G adapter, Bluetooth or a USB cable. The battery level, and later an estimate of the time left, shows over Bluetooth only.
+- **Connection and battery:** the line at the bottom says whether you are on the 2.4G adapter, Bluetooth or a USB cable. The battery level, and later an estimate of the time left, shows at the top, over Bluetooth only.
 - **Game types:** pick Story or FPS shooting for a profile to set its sticks and triggers in one click. More types can be added in `src/GameTypes.cs`.
 - **Quick mode switching:** hold View and Menu, then press D-pad right or left. Hold both alone for one second to turn the mode off. There is also a keyboard shortcut you can change, and a tray icon.
 - **Wireless dropouts:** the mode resumes by itself if the controller is back within 30 seconds.

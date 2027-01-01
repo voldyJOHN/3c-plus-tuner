@@ -369,6 +369,7 @@ namespace PadTuner
                     }
                 }
                 Ok(PadSources.LinkName(0x2DC82069) == "2.4G adapter" && PadSources.LinkName(0x2DC82066) == "USB cable" && PadSources.LinkName(0x045E028E) == "" && PadSources.Link(4) == "Bluetooth" && PadSources.Link(-1) == "", "connection names");
+                Ok(PadSources.BatteryLine(true, true, "battery 98%") == "Battery 98%" && PadSources.BatteryLine(true, true, "") == "Battery level: Bluetooth only" && PadSources.BatteryLine(false, true, "battery 98%") == "No controller found", "battery line");
                 {
                     var cell = new BatteryLife(); double hours = -1, early = -1;
                     for (int t = 0; t <= 7200; t += 10) { hours = cell.Add(80 - t / 720, t); if (t == 3000) early = hours; }
