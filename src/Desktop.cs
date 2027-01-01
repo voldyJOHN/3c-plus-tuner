@@ -92,7 +92,7 @@ namespace PadTuner
                 {
                     var item = (Forms.ToolStripMenuItem)menu.Items[i + 2];
                     item.Checked = item.Text == ModeName(CurrentMode()) && !engine.Waiting;
-                    item.Enabled = i == 0 || (!blocked && engine.State.Connected && !engine.Calibrating);
+                    item.Enabled = i == 0 || (engine.State.Connected && !engine.Calibrating);
                 }
             };
             menu.Items.Add(new Forms.ToolStripSeparator());
@@ -318,7 +318,7 @@ namespace PadTuner
             if (shownMode == mode) return;
             shownMode = mode;
             if (tray != null) tray.Text = "3C+ Tuner  -  " + ModeName(mode);
-            if (!blocked && engine.State.Connected) engine.TestRumble(0.22, 0.36, 0.105);
+            if (engine.State.Connected) engine.TestRumble(0.22, 0.36, 0.105);
             if (toast == null)
             {
                 toast = new Window { WindowStyle = WindowStyle.None, AllowsTransparency = true,

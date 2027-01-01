@@ -32,7 +32,7 @@ namespace PadTuner
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 
         Engine engine; ProfileStore store; Profile profile; Window win; bool loading, starting, demo, closing;
-        DispatcherTimer saveTimer, idle; Timer watch; int watchBusy; volatile bool blocked = true; volatile string battery = "";
+        DispatcherTimer saveTimer, idle; Timer watch; int watchBusy; volatile string battery = "";
         PadView pad, rear; StickGraph graphL, graphR; TextBlock numL, numR, status, note; Ellipse dot; RadioButton off, game, keys; TabControl tabs; Button[] tests;
         readonly Stopwatch clock = Stopwatch.StartNew();
         readonly List<Action> refresh = new List<Action>();
@@ -539,7 +539,7 @@ namespace PadTuner
                 return;
             }
             if (mode == CurrentMode()) { headerDirty = true; return; }
-            if (closing || blocked || demo || !engine.State.Connected || engine.Calibrating) { headerDirty = true; return; }
+            if (closing || demo || !engine.State.Connected || engine.Calibrating) { headerDirty = true; return; }
             starting = true; desired = mode; queuedTicket = -1; headerDirty = true;
             try
             {
@@ -549,9 +549,7 @@ namespace PadTuner
                 {
                     while (engine.Stopping && request == engine.Generation) Thread.Sleep(10);
                     if (request != engine.Generation) return;
-                    blocked = Blocked.Running();
-                    if (blocked) engine.StopAll();
-                    else if (mode == "Game") engine.StartGameMode(request);
+                    if (mode == "Game") engine.StartGameMode(request);
                     else if (engine.State.Connected) engine.StartMapping(request);
                 });
             }
@@ -577,8 +575,6 @@ namespace PadTuner
             try
             {
                 int ticket = engine.Generation;
-                blocked = Blocked.Running();
-                if (blocked) engine.StopAll();
                 battery = XInput.Battery(engine.State.Slot);
                 var map = autoMap; string now = autoApp;
                 if (now != null)
@@ -586,7 +582,7 @@ namespace PadTuner
                     var ps = Process.GetProcessesByName(now); foreach (var p in ps) p.Dispose();
                     if (ps.Length == 0) { Dispatcher.BeginInvoke(new Action(() => { if (!closing) AutoEnd(now); })); return; }
                 }
-                if (map.Count > 0 && !blocked)
+                if (map.Count > 0)
                 {
                     uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); string name = "";
                     try { using (var p = Process.GetProcessById((int)pid)) name = p.ProcessName; } catch (ArgumentException) { } catch (InvalidOperationException) { }
@@ -600,14 +596,14 @@ namespace PadTuner
                         }));
                 }
             }
-            catch (InvalidOperationException) { blocked = true; engine.StopAll(); }
-            catch (System.ComponentModel.Win32Exception) { blocked = true; engine.StopAll(); }
+            catch (InvalidOperationException) { /* a program closed while it was being looked at; the next look finds it gone */ }
+            catch (System.ComponentModel.Win32Exception) { }
             finally { Volatile.Write(ref watchBusy, 0); }
         }
 
         void AutoStart(string app, string prof)
         {
-            if (blocked || starting || !engine.State.Connected || engine.Waiting || engine.Calibrating || autoApp == app || !store.Exists(prof)) return;
+            if (starting || !engine.State.Connected || engine.Waiting || engine.Calibrating || autoApp == app || !store.Exists(prof)) return;
             if (!FlushProfile()) return;
             string current;
             if (!autoMap.TryGetValue(app, out current) || current != prof) return;
@@ -806,7 +802,7 @@ namespace PadTuner
             int slot = engine.GameSlot, rate = (engine.Rate + 5) / 10 * 10;
             string err = engine.GameError, bat = battery;
             int flags = (s.Connected ? 1 : 0) | (map ? 2 : 0) | (gm ? 4 : 0) | (cal ? 8 : 0) |
-                (waiting ? 16 : 0) | (stopping ? 32 : 0) | (starting ? 64 : 0) | (blocked ? 128 : 0);
+                (waiting ? 16 : 0) | (stopping ? 32 : 0) | (starting ? 64 : 0);
             if (!headerDirty && flags == lastFlags && s.Slot == lastSource && slot == lastGame &&
                 rate == lastRate && err == lastError && bat == lastBattery) return;
             headerDirty = false;
@@ -816,14 +812,14 @@ namespace PadTuner
             status.ToolTip = "Reads the controller " + rate + " times a second"; System.Windows.Automation.AutomationProperties.SetHelpText(status, rate.ToString());
             dot.Fill = s.Connected ? Res("Good") : Res("Muted");
             syncing = true; off.IsChecked = !waiting && !starting && !map && !gm; game.IsChecked = gm; keys.IsChecked = map; syncing = false;
-            bool free = s.Connected && !blocked && !starting && !stopping && !cal;
+            bool free = s.Connected && !starting && !stopping && !cal;
             off.IsEnabled = true; game.IsEnabled = keys.IsEnabled = free;
             F<Button>("Calibrate").Content = cal ? "Cancel calibration" : "Calibrate sticks";
             F<Button>("Calibrate").IsEnabled = !demo && (cal || (s.Connected && !starting));
             F<Button>("ResetCal").IsEnabled = !cal;
             F<Button>("Drift").IsEnabled = !demo && s.Connected && !cal;
             F<Button>("StickMouse").IsEnabled = free;
-            note.Text = demo ? "Preview only" : starting ? "Starting mode... Select Off to cancel." : blocked ? "Both modes stay off while a blocked game is open." : stopping ? "Removing virtual controller..." : map ? "Hold View and Menu to turn off." : gm ? "In your game, choose controller " + (slot + 1) + "." : err != "" ? err : hotError;
+            note.Text = demo ? "Preview only" : starting ? "Starting mode... Select Off to cancel." : stopping ? "Removing virtual controller..." : map ? "Hold View and Menu to turn off." : gm ? "In your game, choose controller " + (slot + 1) + "." : err != "" ? err : hotError;
             foreach (var b in tests) b.IsEnabled = !demo && s.Connected && profile.RumbleMode != "Off";
         }
 

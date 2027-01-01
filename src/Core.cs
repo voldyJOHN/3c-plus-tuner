@@ -121,7 +121,7 @@ namespace PadTuner
             ScrollSpeed = Num.Fix(ScrollSpeed, 2, 40, 12); TurboRate = Num.Fix(TurboRate, 4, 20, 10);
             Turbo = Turbo == null ? new List<string>() : Turbo.Where(n => Inputs.Names.Contains(n)).Distinct().ToList();
             Apps = (Apps ?? new List<string>()).Concat(new[] { App }).Select(a => (a ?? "").Trim())
-                .Where(a => a != "" && a.Length <= 100 && !Blocked.Is(a)).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
+                .Where(a => a != "" && a.Length <= 100).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
             App = "";
             if (Shell != "Black" && Shell != "Green") Shell = "White";
             if (AppMode != "Game" && AppMode != "Keyboard") AppMode = "None";
@@ -162,27 +162,6 @@ namespace PadTuner
     }
 
     // Both modes stay off while these run.
-    public static class Blocked
-    {
-        public static readonly string[] Names = { "VALORANT-Win64-Shipping", "VALORANT" };
-        public static bool Is(string process) { return Names.Contains(process, StringComparer.OrdinalIgnoreCase); }
-        public static bool Running()
-        {
-            try
-            {
-                foreach (var n in Names)
-                {
-                    var matches = Process.GetProcessesByName(n);
-                    foreach (var p in matches) p.Dispose();
-                    if (matches.Length != 0) return true;
-                }
-                return false;
-            }
-            catch (InvalidOperationException) { return true; }
-            catch (System.ComponentModel.Win32Exception) { return true; }
-        }
-    }
-
     public static class Num
     {
         public static double Clamp(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -852,7 +831,7 @@ namespace PadTuner
         double rumbleUntil = -1, gameL, gameR;
 
         readonly Func<int, PadState> read;
-        public Engine() : this(XInput.Read, new WindowsOutput(), Blocked.Running, null,
+        public Engine() : this(XInput.Read, new WindowsOutput(), () => false, null,
             (callback, cancelled) => new VirtualPad(callback, cancelled), XInput.Rumble) { }
 
         internal Engine(Func<int, PadState> reader, IOutput output = null, Func<bool> guard = null,

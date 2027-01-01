@@ -91,7 +91,7 @@ namespace PadTuner
                 if (open)
                     foreach (var p in Process.GetProcesses())
                         using (p)
-                            try { if (p.MainWindowHandle != IntPtr.Zero && p.MainWindowTitle != "" && p.Id != ownId && !Blocked.Is(p.ProcessName)) names.Add(p.ProcessName); }
+                            try { if (p.MainWindowHandle != IntPtr.Zero && p.MainWindowTitle != "" && p.Id != ownId) names.Add(p.ProcessName); }
                             catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
                 pick.ItemsSource = new[] { prompt }.Concat(names.Except(profile.Apps, StringComparer.OrdinalIgnoreCase).OrderBy(x => x)).ToList();
                 pick.SelectedIndex = 0; loading = was;
@@ -114,7 +114,6 @@ namespace PadTuner
         void AddGame(string name)
         {
             var note = F<TextBlock>("ProfNote");
-            if (Blocked.Is(name)) { note.Text = "Both modes stay off for this game, so it can't be added."; return; }
             if (profile.Apps.Contains(name, StringComparer.OrdinalIgnoreCase)) return;
             // A game belongs to one profile, so adding it here takes it out of the other one.
             string owner; string text = name + " added.";
