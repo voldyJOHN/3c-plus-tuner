@@ -2,11 +2,11 @@
 
 An unofficial Windows app, not made by 8BitDo. It tunes the sticks and triggers, changes what the buttons do, and lets you use the controller as a keyboard and mouse.
 
-![3C+ Tuner showing both sides of the controller and the stick settings](docs/sticks.png)
+![3C+ Tuner showing the controller in 3D and the stick settings](docs/sticks.png)
 
 ## What it does
 
-- **Live picture** of the front and back, lit by what you press.
+- **Live 3D controller** seen from the front, the top edge and the back, lit by what you press. Drag to turn it, click a button to change it, or switch to flat pictures in Settings.
 - **Sticks and triggers:** dead zone, full tilt point, smallest output, response curve, and quick presets.
 - **Calibration and drift check.** Calibration is saved on your PC, not on the controller.
 - **Game mode:** games see a virtual Xbox 360 controller with your settings, button changes, turbo and stick swap.
@@ -26,7 +26,7 @@ An unofficial Windows app, not made by 8BitDo. It tunes the sticks and triggers,
 - Windows 10 or 11, 64-bit. The .NET Framework 4.8 it uses is included in current versions.
 - [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases), for Game mode only. Its project is retired but the last release still works. Everything else runs without it.
 
-The app reads any controller that Windows sees as an Xbox controller. Only the 3C+ over its 2.4 GHz adapter has been tried.
+The app reads any controller that Windows sees as an Xbox controller. Only the 3C+ over its 2.4 GHz adapter has been tried. It can also listen to a 3C+ connected by Bluetooth. That part is new and has not been tried with a real controller, and 8BitDo lists Bluetooth for Android only.
 
 ## Build it
 
@@ -41,7 +41,8 @@ This runs the checks and then makes `3C+ Tuner.exe`, using the C# compiler that 
 ## Good to know
 
 - **It does not change your controller.** It reads input and sends normal vibration through Windows. It contains no firmware or 8BitDo configuration commands.
-- **L4, R4, PL and PR** have no separate signal in Windows, so they cannot be mapped here. Set them on the controller or in 8BitDo's software to copy another button, and they follow that button's settings in this app.
+- **L4, R4, PL and PR** have no signal of their own over the 2.4 GHz adapter. There they can only copy other buttons: hold the extra button with the one to copy, then press the square button on the controller. Over Bluetooth the controller reports them separately, so this app is made to map them like any other button. Vibration is not available over Bluetooth.
+- **The square and star buttons** work inside the controller, for copying buttons and turbo. This app cannot read them.
 - **Two controllers in Game mode.** Games can see both the real and the virtual controller. If a game reacts twice, choose the virtual one in its settings. Games that read the real controller also see the View, Menu and D-pad presses used for switching.
 - **Anti-cheat.** Some games do not allow virtual controllers or remapping, so check the rules of your game first.
 
@@ -51,7 +52,9 @@ This runs the checks and then makes `3C+ Tuner.exe`, using the C# compiler that 
 |---|---|
 | `src/Core.cs` | Settings, stick and trigger maths, profiles, input loop |
 | `src/VirtualPad.cs` | The virtual controller |
-| `src/Visuals.cs` | The controller picture, graphs and logo |
+| `src/Bluetooth.cs` | Listening to a 3C+ connected by Bluetooth |
+| `src/Model3D.cs` | The 3D controller |
+| `src/Visuals.cs` | The flat controller pictures, graphs and logo |
 | `src/App.cs`, `src/Main.xaml` | The window |
 | `src/Mapping.cs` | Recording key combinations, games for each profile |
 | `src/GameTypes.cs` | The Story and FPS shooting settings |
@@ -62,6 +65,6 @@ Profiles are kept in a `profiles` folder next to the app, and the app's own sett
 
 ## Credits
 
-Written with the help of AI coding tools (Claude and GPT). Not made or endorsed by 8BitDo or Microsoft. Product names belong to their owners.
+The Bluetooth button layout comes from the 8BitDo driver in [SDL](https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_8bitdo.c) (zlib licence). Written with the help of AI coding tools (Claude and GPT). Not made or endorsed by 8BitDo or Microsoft. Product names belong to their owners.
 
 Released under the [MIT licence](LICENSE).

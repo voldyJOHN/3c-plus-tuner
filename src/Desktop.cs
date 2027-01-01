@@ -263,9 +263,9 @@ namespace PadTuner
         void BuildSettings()
         {
             prefs = demo ? new Preferences() : Preferences.Read(prefPath);
-            var keep = F<CheckBox>("KeepTray"); var start = F<CheckBox>("Startup"); var shortcut = F<CheckBox>("Hotkey");
-            Action sync = () => { keep.IsChecked = prefs.KeepInTray; start.IsChecked = prefs.Startup; shortcut.IsChecked = prefs.Hotkey; };
-            sync(); EndCapture();
+            var keep = F<CheckBox>("KeepTray"); var start = F<CheckBox>("Startup"); var shortcut = F<CheckBox>("Hotkey"); var solidBox = F<CheckBox>("Solid");
+            Action sync = () => { keep.IsChecked = prefs.KeepInTray; start.IsChecked = prefs.Startup; shortcut.IsChecked = prefs.Hotkey; solidBox.IsChecked = !prefs.Flat; };
+            sync(); EndCapture(); ShowPictures();
             if (demo) return;
             var changeKey = F<Button>("RecordKey");
             changeKey.Click += (sender, args) =>
@@ -285,19 +285,19 @@ namespace PadTuner
             Action<bool> change = on =>
             {
                 var next = prefs.Copy();
-                next.KeepInTray = keep.IsChecked == true; next.Startup = start.IsChecked == true;
+                next.KeepInTray = keep.IsChecked == true; next.Startup = start.IsChecked == true; next.Flat = solidBox.IsChecked != true;
                 bool startupChanged = next.Startup != prefs.Startup;
                 try
                 {
                     if (startupChanged) SetStartup(next.Startup);
                     try { next.Save(prefPath); }
                     catch { if (startupChanged) SetStartup(prefs.Startup); throw; }
-                    prefs = next;
+                    prefs = next; ShowPictures();
                     F<TextBlock>("SettingsStatus").Text = "Settings saved";
                 }
                 catch (Exception ex) { sync(); F<TextBlock>("SettingsStatus").Text = ex.Message; }
             };
-            Ticked(keep, () => prefs.KeepInTray, change); Ticked(start, () => prefs.Startup, change);
+            Ticked(keep, () => prefs.KeepInTray, change); Ticked(start, () => prefs.Startup, change); Ticked(solidBox, () => !prefs.Flat, change);
             win.SourceInitialized += (s, e) => InitDesktop();
             SessionEnding += (s, e) => sessionEnding = true;
             engine.ModeRequested += direction => Dispatcher.BeginInvoke(new Action(() => StepMode(direction)));

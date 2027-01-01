@@ -120,7 +120,7 @@ namespace PadTuner
             MouseSpeed = Num.Fix(MouseSpeed, 200, 4000, 1200);
             if (RumbleMode != "Custom" && RumbleMode != "Off") RumbleMode = "Normal";
             ScrollSpeed = Num.Fix(ScrollSpeed, 2, 40, 12); TurboRate = Num.Fix(TurboRate, 4, 20, 10);
-            Turbo = Turbo == null ? new List<string>() : Turbo.Where(n => Inputs.Names.Contains(n)).Distinct().ToList();
+            Turbo = Turbo == null ? new List<string>() : Turbo.Where(n => Inputs.All.Contains(n)).Distinct().ToList();
             Apps = (Apps ?? new List<string>()).Concat(new[] { App }).Select(a => (a ?? "").Trim())
                 .Where(a => a != "" && a.Length <= 100).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
             App = "";
@@ -131,13 +131,13 @@ namespace PadTuner
             var b = new Dictionary<string, string>();
             if (Buttons != null)
                 foreach (var kv in Buttons)
-                    if (Inputs.Names.Contains(kv.Key) && kv.Value != null && Actions.Valid(kv.Value) && kv.Value != "None")
+                    if (Inputs.All.Contains(kv.Key) && kv.Value != null && Actions.Valid(kv.Value) && kv.Value != "None")
                         b[kv.Key] = kv.Value;
             Buttons = b;
             var g = new Dictionary<string, string>();
             if (PadButtons != null)
                 foreach (var kv in PadButtons)
-                    if (Inputs.Names.Contains(kv.Key) && (kv.Value == "Off" || Inputs.Names.Contains(kv.Value)) && kv.Key != kv.Value)
+                    if (Inputs.All.Contains(kv.Key) && (kv.Value == "Off" || Inputs.Names.Contains(kv.Value)) && kv.Key != kv.Value)
                         g[kv.Key] = kv.Value;
             PadButtons = g;
         }
@@ -214,21 +214,25 @@ namespace PadTuner
     {
         public bool Connected;
         public int Slot = -1;
-        public ushort Buttons;
+        public int Buttons;      // the low 16 bits are the Xbox ones; L4, R4, PL and PR come above them
         public double LX, LY, RX, RY;
         public byte LT, RT;
+        public int Battery = -1;
     }
 
     public static class Inputs
     {
         public static readonly string[] Names = { "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Menu", "L3", "R3", "Up", "Down", "Left", "Right", "Home" };
-        // On the controller, but Windows gets no separate signal for them.
+        // These have their own signal only over Bluetooth.
         public static readonly string[] Extra = { "L4", "R4", "PL", "PR" };
         static readonly Dictionary<string, int> Bits = new Dictionary<string, int> {
             {"Up",1},{"Down",2},{"Left",4},{"Right",8},{"Menu",0x10},{"View",0x20},{"L3",0x40},{"R3",0x80},{"Home",0x400},
-            {"LB",0x100},{"RB",0x200},{"A",0x1000},{"B",0x2000},{"X",0x4000},{"Y",0x8000} };
+            {"LB",0x100},{"RB",0x200},{"A",0x1000},{"B",0x2000},{"X",0x4000},{"Y",0x8000},
+            {"L4",0x10000},{"R4",0x20000},{"PL",0x40000},{"PR",0x80000} };
+        public const int ExtraBits = 0xF0000;
+        public static readonly string[] All = Names.Concat(Extra).ToArray();
         public static ushort Bit(string name) { int b; return Bits.TryGetValue(name, out b) ? (ushort)b : (ushort)0; }
-        public static bool Down(ushort buttons, string name)
+        public static bool Down(int buttons, string name)
         {
             int b; return Bits.TryGetValue(name, out b) && (buttons & b) != 0;
         }
@@ -474,6 +478,7 @@ namespace PadTuner
         public bool KeepInTray { get; set; }
         public bool Hotkey { get; set; }
         public bool Startup { get; set; }
+        public bool Flat { get; set; }          // flat pictures instead of the 3D model
         public int Modifiers { get; set; }
         public int KeyCode { get; set; }
         public Preferences() { Hotkey = true; Modifiers = 3; KeyCode = 'M'; }
@@ -550,7 +555,7 @@ namespace PadTuner
 
         // Resolve the chord before forwarding either button on the boundary sample.
         // Once recognized, consume both buttons until both are up, even across a mode change.
-        public ushort Filter(ushort raw, double now, out int command)
+        public int Filter(int raw, double now, out int command)
         {
             command = NoCommand;
             int pair = raw & Pair, directions = raw & Directions;
@@ -582,7 +587,7 @@ namespace PadTuner
                 if (showMenu) output |= Menu;
             }
             previous = raw;
-            return (ushort)(output & ~swallowed);
+            return output & ~swallowed;
         }
 
         public void Reset()
@@ -696,6 +701,45 @@ namespace PadTuner
     }
 
     // ---- Windows interfaces ----
+
+    // Slots 0 to 3 are Xbox controllers. Slot 4 is a 3C+ connected by Bluetooth.
+    public static class PadSources
+    {
+        public const int BluetoothSlot = 4;
+        static PadState bluetooth = new PadState();
+        public static PadState Bluetooth { get { return Volatile.Read(ref bluetooth); } set { Volatile.Write(ref bluetooth, value); } }
+        public static PadState Read(int slot) { return slot == BluetoothSlot ? Bluetooth : XInput.Read(slot); }
+        public static string Name(int slot) { return slot == BluetoothSlot ? "the Bluetooth controller" : "controller " + (slot + 1); }
+        public static string Battery(int slot)
+        {
+            if (slot != BluetoothSlot) return XInput.Battery(slot);
+            int b = Bluetooth.Battery; return b < 0 ? "" : "battery " + b + "%";
+        }
+    }
+
+    public static class BluetoothReport
+    {
+        static readonly int[] Hat = { 1, 9, 8, 10, 2, 6, 4, 5 };   // up, up right, right and so on round, as D-pad bits
+        static double Axis(byte v) { return v < 127 ? (v - 127) / 127.0 : (v - 127) / 128.0; }
+
+        // Null when this is not an input report of the 3C+.
+        public static PadState Read(byte[] d, int at, int length)
+        {
+            if (length < 11 || at < 0 || at + length > d.Length || (d[at] != 1 && d[at] != 3 && d[at] != 4)) return null;
+            int a = d[at + 8], m = d[at + 9], x = d[at + 10], b = d[at + 1] < 8 ? Hat[d[at + 1]] : 0;
+            Action<bool, int> add = (on, bit) => { if (on) b |= bit; };
+            add((a & 1) != 0, 0x1000); add((a & 2) != 0, 0x2000); add((a & 8) != 0, 0x4000); add((a & 16) != 0, 0x8000);
+            add((a & 64) != 0, 0x100); add((a & 128) != 0, 0x200); add((a & 32) != 0, 0x40000); add((a & 4) != 0, 0x80000);
+            add((m & 4) != 0, 0x20); add((m & 8) != 0, 0x10); add((m & 16) != 0, 0x400); add((m & 32) != 0, 0x40); add((m & 64) != 0, 0x80);
+            add((x & 1) != 0, 0x10000); add((x & 2) != 0, 0x20000);
+            int battery = length > 14 ? d[at + 14] & 127 : -1;
+            return new PadState
+            {
+                Connected = true, Slot = PadSources.BluetoothSlot, Buttons = b, LX = Axis(d[at + 2]), LY = -Axis(d[at + 3]), RX = Axis(d[at + 4]), RY = -Axis(d[at + 5]),
+                RT = d[at + 6], LT = d[at + 7], Battery = battery > 100 ? -1 : battery
+            };
+        }
+    }
 
     public static class XInput
     {
@@ -833,7 +877,7 @@ namespace PadTuner
         double rumbleUntil = -1, gameL, gameR;
 
         readonly Func<int, PadState> read;
-        public Engine() : this(XInput.Read, new WindowsOutput(), () => false, null,
+        public Engine() : this(PadSources.Read, new WindowsOutput(), () => false, null,
             (callback, cancelled) => new VirtualPad(callback, cancelled), XInput.Rumble) { }
 
         internal Engine(Func<int, PadState> reader, IOutput output = null, Func<bool> guard = null,
@@ -986,7 +1030,7 @@ namespace PadTuner
                 generation++; neutralFirst = true; waitingSlot = state.Slot; deadline = when + 30;
                 mapper.ReleaseAll(); builder.Reset(); sentAt = -9;
                 if (pad != null || rumbleUntil >= 0) StopRumble();
-                padError = "Waiting for controller " + (waitingSlot + 1) + ". Select Off to cancel.";
+                padError = "Waiting for " + PadSources.Name(waitingSlot) + ". Select Off to cancel.";
             }
             state = new PadState();
         }
@@ -1026,7 +1070,7 @@ namespace PadTuner
                     if (!pause && source < 0 && canScan && now - scan > 1)
                     {
                         scan = now;
-                        for (int i = 0; i < 4 && !s.Connected; i++) s = read(i);
+                        for (int i = 0; i < 5 && !s.Connected; i++) s = read(i);
                     }
                     // Check outside gate so Off and shutdown can still cancel a slow check.
                     bool resume = retry && s.Connected && s.Slot == source && !blocked();
@@ -1062,7 +1106,7 @@ namespace PadTuner
                         if (s.Connected)
                         {
                             int command;
-                            ushort filtered = chord.Filter(s.Buttons, now, out command);
+                            int filtered = chord.Filter(s.Buttons, now, out command);
                             if (filtered != s.Buttons)
                                 output = new PadState { Connected = true, Slot = s.Slot, Buttons = filtered,
                                     LX = s.LX, LY = s.LY, RX = s.RX, RY = s.RY, LT = s.LT, RT = s.RT };

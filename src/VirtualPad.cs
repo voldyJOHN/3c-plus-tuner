@@ -40,9 +40,10 @@ namespace PadTuner
                 return r;
             }
             double outL = 0, outR = 0;
-            foreach (var n in Inputs.Names)
+            foreach (var n in Inputs.All)
             {
-                string to; if (!p.PadButtons.TryGetValue(n, out to)) to = n;
+                // The extra buttons do nothing in a game until you choose something for them.
+                string to; if (!p.PadButtons.TryGetValue(n, out to)) to = Inputs.Bit(n) == 0 && n != "LT" && n != "RT" ? "Off" : n;
                 if (to == "Off") continue;
                 double analog = n == "LT" ? tl : n == "RT" ? tr : Inputs.Down(s.Buttons, n) ? 1 : 0;
                 bool down = n == "LT" ? lt : n == "RT" ? rt : analog > 0;

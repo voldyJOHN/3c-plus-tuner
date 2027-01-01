@@ -159,7 +159,10 @@
 
     <Grid Grid.Row="1" Margin="24,18,12,20">
       <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-      <Grid><Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+      <Grid x:Name="SolidHost" Visibility="Collapsed"><Grid.RowDefinitions><RowDefinition Height="10*"/><RowDefinition Height="7*"/><RowDefinition Height="10*"/></Grid.RowDefinitions>
+        <Border x:Name="SolidFront"/><Border x:Name="SolidEdge" Grid.Row="1"/><Border x:Name="SolidBack" Grid.Row="2"/>
+        <TextBlock Text="Front" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/><TextBlock Grid.Row="1" Text="Top edge" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/><TextBlock Grid.Row="2" Text="Back" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/></Grid>
+      <Grid x:Name="FlatHost"><Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
         <Border x:Name="PadHost" Margin="0,0,0,4"/><Border x:Name="BackHost" Grid.Row="1" Margin="0,4,0,0"/>
         <TextBlock Text="Front" Foreground="{DynamicResource Muted}"/><TextBlock Grid.Row="1" Text="Back" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/></Grid>
       <Grid Grid.Row="1" Margin="0,10,0,0">
@@ -277,6 +280,8 @@
             <TextBlock Style="{StaticResource Note}" Margin="25,5,0,16" Text="Right-click the tray icon to switch modes, open the tuner or quit."/>
             <CheckBox x:Name="Startup" Content="Start with Windows"/>
             <TextBlock Style="{StaticResource Note}" Margin="25,5,0,16" Text="Adds a shortcut to your Windows Startup folder."/>
+            <CheckBox x:Name="Solid" Content="Show the controller in 3D"/>
+            <TextBlock Style="{StaticResource Note}" Margin="25,5,0,16" Text="Turn this off for flat pictures, which use less power."/>
             <TextBlock x:Name="SettingsStatus" Style="{StaticResource Note}" Text="These settings apply to all profiles."/>
           </StackPanel></Border>
         </StackPanel></ScrollViewer></TabItem>

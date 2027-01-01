@@ -14,6 +14,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
@@ -83,6 +84,7 @@ namespace PadTuner
             ShutdownMode = ShutdownMode.OnMainWindowClose; MainWindow = win;
             win.Icon = Picture(64); F<Image>("Logo").Source = Picture(96);
             demo = Array.IndexOf(args, "--demo") >= 0;
+            if (!demo) BluetoothPad.Start();
             engine = demo ? new Engine(slot => new PadState()) : new Engine();
             try
             {
@@ -129,7 +131,7 @@ namespace PadTuner
                 if (idle != null) idle.Stop();
                 if (saveTimer != null) saveTimer.Stop();
                 if (watch != null) watch.Dispose();
-                DisposeDesktop(); engine.Dispose();
+                DisposeDesktop(); engine.Dispose(); BluetoothPad.Stop();
             }
         }
 
@@ -209,6 +211,21 @@ namespace PadTuner
         }
 
         // ---- building the window ----
+
+        PadSolid solid; string solidHover;
+        // The model is made the first time it is wanted. Computers without 3D graphics get the flat pictures.
+        void ShowPictures()
+        {
+            bool on = !prefs.Flat && RenderCapability.Tier >> 16 > 0;
+            if (on && solid == null)
+            {
+                solid = PadView.Solid();
+                var views = new[] { new SolidView(solid, 8, 276, new Point3D(0, -3, -10)), new SolidView(solid, 82, 172, new Point3D(0, 80, -24)), new SolidView(solid, 143, 268, new Point3D(0, 12, -42)) };
+                F<Border>("SolidFront").Child = views[0]; F<Border>("SolidEdge").Child = views[1]; F<Border>("SolidBack").Child = views[2];
+                foreach (var v in views) { v.Pick += n => { tabs.SelectedIndex = 1; Select(n); }; v.Hovered += n => { solidHover = n; dirty = true; }; }
+            }
+            F<Grid>("SolidHost").Visibility = on ? Visibility.Visible : Visibility.Collapsed; F<Grid>("FlatHost").Visibility = on ? Visibility.Collapsed : Visibility.Visible; dirty = true;
+        }
 
         void BuildLive()
         {
@@ -343,7 +360,6 @@ namespace PadTuner
                 for (int i = 0; i < 3; i++) { t[i] = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 5, 0) }; Grid.SetColumn(t[i], i); g.Children.Add(t[i]); }
                 t[0].Text = Label(n); rows[n] = t;
                 var item = new ListBoxItem { Content = g, Tag = n }; System.Windows.Automation.AutomationProperties.SetName(item, Label(n)); list.Items.Add(item);
-                if (Inputs.Extra.Contains(n)) { t[1].Text = "Set on pad"; t[2].Text = ""; t[1].SetResourceReference(TextBlock.ForegroundProperty, "Muted"); t[2].SetResourceReference(TextBlock.ForegroundProperty, "Muted"); }
             }
             var ids = Inputs.Names.Concat(new[] { "Off" }).ToArray();
             var kg = F<ComboBox>("KeyGame"); var km = F<ComboBox>("KeyMap"); var turbo = F<CheckBox>("KeyTurbo");
@@ -357,15 +373,15 @@ namespace PadTuner
                 System.Windows.Automation.AutomationProperties.SetName(km, Label(picked) + " keyboard or mouse action");
                 System.Windows.Automation.AutomationProperties.SetName(turbo, Label(picked) + " turbo while held");
                 F<TextBlock>("KeyName").Text = Label(picked); bool extra = Inputs.Extra.Contains(picked); var en = F<TextBlock>("ExtraNote");
-                F<StackPanel>("KeyEdit").Visibility = extra ? Visibility.Collapsed : Visibility.Visible; en.Visibility = extra ? Visibility.Visible : Visibility.Collapsed;
-                en.Text = "Windows gets no separate signal for this button, so it is set on the controller itself. Use 8BitDo Ultimate Software to make it copy another button. It then follows whatever you choose for that button here.";
-                kg.SelectedIndex = Array.IndexOf(ids, profile.PadButtons.TryGetValue(picked, out to) ? to : picked);
+                en.Visibility = extra ? Visibility.Visible : Visibility.Collapsed;
+                en.Text = "Works here when the controller is connected by Bluetooth. Over the USB adapter it can only copy other buttons: on the controller, hold it with the button to copy, then press the square button.";
+                kg.SelectedIndex = Array.IndexOf(ids, profile.PadButtons.TryGetValue(picked, out to) ? to : extra ? "Off" : picked);
                 ShowAction(km, profile.Buttons.TryGetValue(picked, out act) ? act : "None");
                 turbo.IsChecked = profile.Turbo.Contains(picked); rate.Visibility = turbo.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-                foreach (var n in Inputs.Names)
+                foreach (var n in Inputs.All)
                 {
                     bool same = !profile.PadButtons.TryGetValue(n, out to), none = !profile.Buttons.TryGetValue(n, out act), fire = profile.Turbo.Contains(n);
-                    rows[n][1].Text = (same ? Label(n) : to == "Off" ? "Nothing" : Label(to)) + (fire ? ", turbo" : ""); rows[n][1].Foreground = same && !fire ? Res("Muted") : Res("Accent");
+                    rows[n][1].Text = (same ? (Inputs.Extra.Contains(n) ? "Nothing" : Label(n)) : to == "Off" ? "Nothing" : Label(to)) + (fire ? ", turbo" : ""); rows[n][1].Foreground = same && !fire ? Res("Muted") : Res("Accent");
                     rows[n][2].Text = none ? "Not mapped" : Actions.Label(act); rows[n][2].Foreground = none ? Res("Muted") : Res("Accent");
                 }
                 loading = was;
@@ -379,7 +395,7 @@ namespace PadTuner
             kg.SelectionChanged += (s, e) =>
             {
                 if (loading || kg.SelectedIndex < 0) return;
-                string to = ids[kg.SelectedIndex]; if (to == picked) profile.PadButtons.Remove(picked); else profile.PadButtons[picked] = to;
+                string to = ids[kg.SelectedIndex]; if (to == picked || (to == "Off" && Inputs.Extra.Contains(picked))) profile.PadButtons.Remove(picked); else profile.PadButtons[picked] = to;
                 Changed(); editor();
             };
             km.SelectionChanged += (s, e) =>
@@ -575,7 +591,7 @@ namespace PadTuner
             try
             {
                 int ticket = engine.Generation;
-                battery = XInput.Battery(engine.State.Slot);
+                battery = PadSources.Battery(engine.State.Slot);
                 var map = autoMap; string now = autoApp;
                 if (now != null)
                 {
@@ -784,11 +800,12 @@ namespace PadTuner
                 else if (s.RT >= 128 && previousRT < 128) Select("RT");
             }
             if (pressed != 0 && tabs.SelectedIndex == 1 && !demo && !engine.Mapping && !engine.GameMode)
-                foreach (var n in Inputs.Names) if (Inputs.Down((ushort)pressed, n)) { Select(n); dirty = false; break; }
+                foreach (var n in Inputs.All) if (Inputs.Down(pressed, n)) { Select(n); dirty = false; break; }
 
             pad.State = s; pad.L = s.Connected ? Shape.Stick(s.LX, s.LY, profile.Left) : new Vec(); pad.R = s.Connected ? Shape.Stick(s.RX, s.RY, profile.Right) : new Vec();
             pad.TL = Shape.Trigger(s.LT, profile.LeftTrigger); pad.TR = Shape.Trigger(s.RT, profile.RightTrigger); pad.InvalidateVisual();
-            rear.State = s; rear.TL = pad.TL; rear.TR = pad.TR; if (s.LT + s.RT > 0 || rearOn || redraw || pressed != 0 || (s.Buttons & 0x300) != 0) rear.InvalidateVisual(); rearOn = s.LT + s.RT > 0 || (s.Buttons & 0x300) != 0;
+            rear.State = s; rear.TL = pad.TL; rear.TR = pad.TR; if (s.LT + s.RT > 0 || rearOn || redraw || pressed != 0 || (s.Buttons & (0x300 | Inputs.ExtraBits)) != 0) rear.InvalidateVisual(); rearOn = s.LT + s.RT > 0 || (s.Buttons & (0x300 | Inputs.ExtraBits)) != 0;
+            if (solid != null && !prefs.Flat) { solid.Colour(profile.Shell); solid.Show(s, pad.L, pad.R, pad.TL, pad.TR, pad.Picked, solidHover); }
             if (tabs.SelectedIndex == 0) { Plot(graphL, s.LX, s.LY, profile.Left, pad.L); Plot(graphR, s.RX, s.RY, profile.Right, pad.R); }
             numL.Text = string.Format("Left stick  {0:0.00}, {1:0.00}", pad.L.X, pad.L.Y); numR.Text = string.Format("Right stick  {0:0.00}, {1:0.00}", pad.R.X, pad.R.Y);
         }
@@ -808,7 +825,7 @@ namespace PadTuner
             headerDirty = false;
             lastFlags = flags; lastSource = s.Slot; lastGame = slot; lastRate = rate;
             lastError = err; lastBattery = bat;
-            status.Text = s.Connected ? "Controller " + (s.Slot + 1) + " connected" + (bat == "" ? "" : ", " + bat) : "No controller found";
+            status.Text = s.Connected ? (s.Slot == PadSources.BluetoothSlot ? "Bluetooth controller connected" : "Controller " + (s.Slot + 1) + " connected") + (bat == "" ? "" : ", " + bat) : "No controller found";
             status.ToolTip = "Reads the controller " + rate + " times a second"; System.Windows.Automation.AutomationProperties.SetHelpText(status, rate.ToString());
             dot.Fill = s.Connected ? Res("Good") : Res("Muted");
             syncing = true; off.IsChecked = !waiting && !starting && !map && !gm; game.IsChecked = gm; keys.IsChecked = map; syncing = false;

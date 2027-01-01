@@ -73,7 +73,7 @@ namespace PadTuner
         static int fails, count;
         static void Ok(bool c, string name) { count++; if (!c) { fails++; Console.WriteLine("FAIL  " + name); } else Console.WriteLine("ok    " + name); }
         static bool Near(double a, double b) { return Math.Abs(a - b) < 1e-6; }
-        static PadState Pad(ushort b, double lx, double ly) { return new PadState { Connected = true, Slot = 0, Buttons = b, LX = lx, LY = ly }; }
+        static PadState Pad(int b, double lx, double ly) { return new PadState { Connected = true, Slot = 0, Buttons = b, LX = lx, LY = ly }; }
 
         static Calibrator RunCal(Func<string, double, PadState> f)
         {
@@ -243,6 +243,30 @@ namespace PadTuner
                     Ok(sim.Motor == 0, "feedback respects vibration Off");
                 }
             }
+        }
+
+        static void BluetoothTests()
+        {
+            var d = new byte[] { 9, 1, 15, 127, 127, 127, 127, 0, 0, 0, 0, 0, 0, 0, 0, 80, 0 };   // one byte in front, as in a real message
+            Func<PadState> read = () => BluetoothReport.Read(d, 1, 16);
+            var s = read(); Ok(s.Connected && s.Slot == 4 && s.Buttons == 0 && s.LX == 0 && s.RY == 0 && s.Battery == 80, "Bluetooth report at rest");
+            var bits = new[] { new { At = 9, Bit = 1, Name = "A" }, new { At = 9, Bit = 2, Name = "B" }, new { At = 9, Bit = 8, Name = "X" }, new { At = 9, Bit = 16, Name = "Y" }, new { At = 9, Bit = 64, Name = "LB" }, new { At = 9, Bit = 128, Name = "RB" },
+                new { At = 9, Bit = 32, Name = "PL" }, new { At = 9, Bit = 4, Name = "PR" }, new { At = 10, Bit = 4, Name = "View" }, new { At = 10, Bit = 8, Name = "Menu" }, new { At = 10, Bit = 16, Name = "Home" }, new { At = 10, Bit = 32, Name = "L3" },
+                new { At = 10, Bit = 64, Name = "R3" }, new { At = 11, Bit = 1, Name = "L4" }, new { At = 11, Bit = 2, Name = "R4" } };
+            bool good = true;
+            foreach (var x in bits) { d[x.At] = (byte)x.Bit; var only = Inputs.All.Where(n => Inputs.Down(read().Buttons, n)).ToArray(); good &= only.Length == 1 && only[0] == x.Name; d[x.At] = 0; }
+            Ok(good, "every Bluetooth button is its own button");
+            var hats = new[] { "Up", "Up,Right", "Right", "Down,Right", "Down", "Down,Left", "Left", "Up,Left" }; good = true;
+            for (int i = 0; i < 8; i++) { d[2] = (byte)i; good &= string.Join(",", Inputs.All.Where(n => Inputs.Down(read().Buttons, n))) == hats[i]; }
+            d[2] = 15; Ok(good, "all eight D-pad directions");
+            d[3] = 255; d[4] = 0; d[5] = 0; d[6] = 255; d[7] = 200; d[8] = 100; s = read();
+            Ok(s.LX == 1 && s.LY == 1 && s.RX == -1 && s.RY == -1 && s.RT == 200 && s.LT == 100, "Bluetooth sticks and triggers point the right way");
+            d[1] = 77; Ok(read() == null && BluetoothReport.Read(d, 1, 5) == null && BluetoothReport.Read(d, 10, 16) == null, "other reports are ignored");
+            var p = new Profile(); p.PadButtons["L4"] = "A"; p.Buttons["PR"] = "Key:65"; p.Turbo.Add("PL"); p = p.Copy();
+            var pb = new PadBuilder(); var extra = Pad(Inputs.ExtraBits, 0, 0);
+            Ok(p.PadButtons["L4"] == "A" && p.Buttons["PR"] == "Key:65" && p.Turbo.Count == 1, "extra button settings survive saving");
+            Ok(pb.Build(extra, p).Buttons == 0x1000 && pb.Build(extra, new Profile()).Buttons == 0, "only a mapped extra button reaches the game");
+            var o = new FakeOutput(); var m = new Mapper(o); m.Update(extra, p, 0.01); Ok(string.Join(",", o.Log) == "+Key:65", "an extra button can press a key");
         }
 
         static void TypeTests()
@@ -490,7 +514,7 @@ namespace PadTuner
             try { st.Load("../outside"); } catch (ArgumentException) { rejected = true; }
             Ok(rejected, "invalid profile path rejected before reading");
 
-            MappingTests(); TypeTests();
+            MappingTests(); TypeTests(); BluetoothTests();
             TimingTests(); HotkeyTests(); ShortcutTests(); TransferTests(dir);
             Console.WriteLine("{0} checks, {1} failed", count, fails);
             return fails;

@@ -47,25 +47,34 @@ namespace PadTuner
     public class PadView : FrameworkElement
     {
         public const double W = 440, H = 300;
-        const string BodyPath = "M 96,58 C 130,45 180,46 220,46 C 260,46 310,45 344,58 C 372,70 384,104 394,150 C 406,206 410,268 392,284 C 378,296 360,290 348,270 C 330,238 318,205 290,198 C 270,194 170,194 150,198 C 122,205 110,238 92,270 C 80,290 62,296 48,284 C 30,268 34,206 46,150 C 56,104 68,70 96,58 Z";
+        // Measured from 8BitDo's front photo.
+        const string BodyPath = "M 73,70 C 95,57 128,47 158,46 C 200,45.5 240,45.5 282,46 C 312,47 345,57 367,70 C 392,86 402,140 408,190 C 412,225 411,262 396,282 C 388,294 372,299 362,291 C 346,278 338,250 320,234 C 312,226 303,222 290,222 L 150,222 C 137,222 128,226 120,234 C 102,250 94,278 78,291 C 68,299 52,294 44,282 C 29,262 28,225 32,190 C 38,140 48,86 73,70 Z";
         static readonly Geometry Body = Ink.G(BodyPath);
         // Front: the bumpers just show over the top edge.
-        static readonly Geometry TopL = Ink.G("M 86,66 C 92,46 112,36 140,34 C 156,33 166,36 170,50 Z"), TopR = Flip(TopL);
-        static readonly Geometry Cross = Ink.G("M 163,136 h 16 v 15 h 15 v 16 h -15 v 15 h -16 v -15 h -15 v -16 h 15 Z");
-        static readonly Geometry Star = Ink.G("M 243,97 l 1.9,3.9 4.3,0.6 -3.1,3 0.7,4.3 -3.8,-2 -3.8,2 0.7,-4.3 -3.1,-3 4.3,-0.6 Z");
-        // Back: seen from behind, so the left hand buttons are on the right.
-        static readonly Geometry BackLB = Ink.G("M 262,58 C 264,53 270,52 278,52 C 312,50 336,54 347,70 C 352,78 355,84 356,90 L 308,89 C 306,79 302,76 294,76 L 262,76 Z"), BackRB = Flip(BackLB);
-        static readonly Geometry BackL4 = Ink.G("M 262,80 L 292,80 C 300,80 304,84 304,92 L 304,104 L 276,104 C 266,104 262,99 262,91 Z"), BackR4 = Flip(BackL4);
-        static readonly Geometry BackLT = Ink.G("M 308,93 L 357,94 C 361,112 361,126 356,138 C 350,150 322,150 314,139 C 308,130 308,112 308,93 Z"), BackRT = Flip(BackLT);
-        static readonly Geometry BackPL = Ink.G("M 286,176 C 287,168 296,168 306,163 C 324,154 346,161 352,180 C 357,200 346,214 330,209 C 314,204 308,194 295,189 C 288,186 285,182 286,176 Z"), BackPR = Flip(BackPL);
+        static readonly Geometry TopL = Ink.G("M 76,70 C 78,58 92,51 110,46 C 124,42 138,41 150,42 C 154,43 155,46 156,50 Z"), TopR = Flip(TopL);
+        static readonly Geometry Cross = Ink.G("M 157,140 h 24 v 20 h 20 v 24 h -20 v 20 h -24 v -20 h -20 v -24 h 20 Z");
+        static readonly Geometry Star = Ink.G("M 245,103.5 l 1.9,3.9 4.3,0.6 -3.1,3 0.7,4.3 -3.8,-2 -3.8,2 0.7,-4.3 -3.1,-3 4.3,-0.6 Z");
+        // Back: the controller tipped over towards you, so left stays on the left and the grips point up.
+        static readonly Geometry BackBody = Turn(Body);
+        static readonly Geometry BackLB = Turn(Ink.G("M 262,58 C 264,53 270,52 278,52 C 312,50 336,54 347,70 C 352,78 355,84 356,90 L 308,89 C 306,79 302,76 294,76 L 262,76 Z")), BackRB = Flip(BackLB);
+        static readonly Geometry BackL4 = Turn(Ink.G("M 262,80 L 292,80 C 300,80 304,84 304,92 L 304,104 L 276,104 C 266,104 262,99 262,91 Z")), BackR4 = Flip(BackL4);
+        static readonly Geometry BackLT = Turn(Ink.G("M 308,93 L 357,94 C 361,112 361,126 356,138 C 350,150 322,150 314,139 C 308,130 308,112 308,93 Z")), BackRT = Flip(BackLT);
+        // The left paddle seen from the front: narrow end up and towards the middle, as in the manual's diagram.
+        public static readonly Geometry Paddle = Move(Ink.G("M 154,176 C 153,168 144,168 134,163 C 116,154 94,161 88,180 C 83,200 94,214 110,209 C 126,204 132,194 145,189 C 152,186 155,182 154,176 Z"), new RotateTransform(-40, 120, 185).Value * new Matrix(0.88, 0, 0, 0.88, 32.4, 7.2));
+        static readonly Geometry BackPL = Move(Paddle, new Matrix(1, 0, 0, -1, 0, 336)), BackPR = Flip(BackPL);
         static readonly Brush Shadow = MakeShadow(), CapTop = Ink.Fade("#4A5053", "#23282A"), Plate = Ink.B("#1D2022"), Slot = Ink.B("#66000000");
         static readonly Pen HoverPen = Ink.P(Ink.Live, 2.2), PickPen = Ink.P(Ink.Live, 1.6), RimPen = Ink.P(Ink.B("#565E61"), 1.2), LivePen = Ink.P(Ink.Live, 3), HomePen = Ink.P(Ink.B("#F7F5EF"), 2.2), HomeLive = Ink.P(Ink.Live, 3);
-        static readonly Point LS = new Point(119, 99), RS = new Point(272, 156);
+        static readonly Point LS = new Point(116, 113), RS = new Point(271, 172);
+        public static readonly Point Pad = new Point(169, 172);
         static readonly Dictionary<string, Point> At = new Dictionary<string, Point> {
-            {"A",new Point(319,128)},{"B",new Point(344,103)},{"X",new Point(294,103)},{"Y",new Point(319,78)},{"View",new Point(180,76)},{"Menu",new Point(260,76)},{"Home",new Point(220,76)},
-            {"Up",new Point(171,142)},{"Down",new Point(171,176)},{"Left",new Point(154,159)},{"Right",new Point(188,159)},{"L3",LS},{"R3",RS} };
+            {"A",new Point(324,139)},{"B",new Point(350.5,113)},{"X",new Point(297.5,113)},{"Y",new Point(324,86.5)},{"View",new Point(171.5,81.5)},{"Menu",new Point(268.5,81.5)},{"Home",new Point(220,81.5)},
+            {"Square",new Point(195,109)},{"Star",new Point(245,109)},{"Up",new Point(169,151)},{"Down",new Point(169,193)},{"Left",new Point(148,172)},{"Right",new Point(190,172)},{"L3",LS},{"R3",RS} };
 
-        static Geometry Flip(Geometry g) { var c = g.Clone(); c.Transform = new MatrixTransform(-1, 0, 0, 1, 440, 0); c.Freeze(); return c; }
+        public static Point Spot(string n) { return At[n]; }
+        public static PadSolid Solid() { return new PadSolid(Body, Cross, Star); }
+        static Geometry Flip(Geometry g) { return Move(g, new Matrix(-1, 0, 0, 1, 440, 0)); }
+        static Geometry Turn(Geometry g) { return Move(g, new Matrix(-1, 0, 0, -1, 440, 336)); }
+        static Geometry Move(Geometry g, Matrix m) { var c = g.Clone(); c.Transform = new MatrixTransform(g.Transform.Value * m); c.Freeze(); return c; }
         static Brush MakeShadow() { var b = new RadialGradientBrush(Color.FromArgb(110, 0, 0, 0), Color.FromArgb(0, 0, 0, 0)); b.Freeze(); return b; }
 
         readonly bool back; ShellColours c = ShellColours.Get("White");
@@ -87,7 +96,7 @@ namespace PadTuner
                 if (BackLT.FillContains(p)) return "LT"; if (BackRT.FillContains(p)) return "RT"; if (BackPL.FillContains(p)) return "PL"; if (BackPR.FillContains(p)) return "PR";
                 return null;
             }
-            foreach (var kv in At) if (kv.Key != "L3" && kv.Key != "R3" && (kv.Value - p).Length < (kv.Key.Length == 1 ? 14 : kv.Key == "Home" ? 13 : 10)) return kv.Key;
+            foreach (var kv in At) if (kv.Key != "L3" && kv.Key != "R3" && kv.Key != "Square" && kv.Key != "Star" && (kv.Value - p).Length < (kv.Key.Length == 1 ? 14 : kv.Key == "Home" ? 13 : 10)) return kv.Key;
             if ((LS - p).Length < 32) return "L3"; if ((RS - p).Length < 32) return "R3";
             if (Body.FillContains(p)) return null;
             return TopL.FillContains(p) ? "LB" : TopR.FillContains(p) ? "RB" : null;
@@ -122,9 +131,9 @@ namespace PadTuner
             Small(d, "View", false); Small(d, "Menu", true);
             d.DrawEllipse(Down("Home") ? Ink.Live : c.Keys, Down("Home") ? HomeLive : HomePen, At["Home"], 10.5, 10.5);
             if (Hover == "Home" || Picked == "Home") d.DrawEllipse(null, Mark("Home", null), At["Home"], 14.5, 14.5);
-            d.DrawRoundedRectangle(null, c.Edge, new Rect(193, 99, 9, 9), 2, 2); d.DrawGeometry(null, c.Edge, Star);
+            d.DrawEllipse(c.Shell, c.Edge, At["Square"], 8.5, 8.5); d.DrawEllipse(c.Shell, c.Edge, At["Star"], 8.5, 8.5); d.DrawRoundedRectangle(null, c.Edge, new Rect(191.4, 105.4, 7.2, 7.2), 1.6, 1.6); d.DrawGeometry(null, c.Edge, Star);
 
-            d.DrawEllipse(Slot, null, new Point(171, 159), 29, 29); d.DrawGeometry(c.Keys, c.Edge, Cross);
+            d.DrawEllipse(Slot, null, Pad, 36, 36); d.DrawGeometry(c.Keys, c.Edge, Cross);
             foreach (var n in new[] { "Up", "Down", "Left", "Right" })
             {
                 var r = new Rect(At[n].X - 7, At[n].Y - 7, 14, 14);
@@ -152,15 +161,15 @@ namespace PadTuner
 
         void Back(DrawingContext d)
         {
-            d.DrawGeometry(c.Shell, c.Edge, Body);
-            d.DrawRoundedRectangle(Plate, null, new Rect(184, 112, 72, 46), 7, 7);
-            d.DrawRoundedRectangle(Slot, null, new Rect(208, 92, 24, 8), 4, 4); d.DrawEllipse(c.Keys, c.Edge, new Point(226, 96), 4.5, 4.5);
-            foreach (double x in new double[] { 283, 157 }) { d.DrawRoundedRectangle(Slot, null, new Rect(x - 9, 122, 18, 8), 4, 4); d.DrawEllipse(c.Keys, c.Edge, new Point(x + (x > 220 ? 4 : -4), 126), 4.5, 4.5); }
-            foreach (double x in new double[] { 268, 172 }) { d.DrawRoundedRectangle(Slot, null, new Rect(x - 7, 178, 14, 7), 3.5, 3.5); d.DrawEllipse(c.Keys, c.Edge, new Point(x + (x > 220 ? 3 : -3), 181.5), 3.8, 3.8); }
-            Plain(d, BackLB, "LB", new Point(328, 73), Down("LB")); Plain(d, BackRB, "RB", new Point(112, 73), Down("RB"));
-            Plain(d, BackL4, "L4", new Point(283, 92), false); Plain(d, BackR4, "R4", new Point(157, 92), false);
-            Pull(d, BackLT, "LT", TL, new Point(333, 118)); Pull(d, BackRT, "RT", TR, new Point(107, 118));
-            Plain(d, BackPL, "PL", new Point(329, 184), false); Plain(d, BackPR, "PR", new Point(111, 184), false);
+            d.DrawGeometry(c.Shell, c.Edge, BackBody);
+            d.DrawRoundedRectangle(Plate, null, new Rect(182, 191, 76, 46), 7, 7);
+            d.DrawRoundedRectangle(Slot, null, new Rect(211, 172, 18, 8), 4, 4); d.DrawEllipse(c.Keys, c.Edge, new Point(224, 176), 4.5, 4.5);
+            foreach (double x in new double[] { 276, 164 }) { d.DrawRoundedRectangle(Slot, null, new Rect(x - 9, 218, 18, 8), 4, 4); d.DrawEllipse(c.Keys, c.Edge, new Point(x + (x > 220 ? 4 : -4), 222), 4.5, 4.5); }
+            foreach (double x in new double[] { 278, 162 }) { d.DrawRoundedRectangle(Slot, null, new Rect(x - 7, 143.5, 14, 7), 3.5, 3.5); d.DrawEllipse(c.Keys, c.Edge, new Point(x + (x > 220 ? 3 : -3), 147), 3.8, 3.8); }
+            Plain(d, BackLB, "LB", new Point(112, 263), Down("LB")); Plain(d, BackRB, "RB", new Point(328, 263), Down("RB"));
+            Plain(d, BackL4, "L4", new Point(157, 244), Down("L4")); Plain(d, BackR4, "R4", new Point(283, 244), Down("R4"));
+            Pull(d, BackLT, "LT", TL, new Point(107, 218)); Pull(d, BackRT, "RT", TR, new Point(333, 218));
+            Plain(d, BackPL, "PL", new Point(129, 156), Down("PL")); Plain(d, BackPR, "PR", new Point(311, 156), Down("PR"));
         }
         void Plain(DrawingContext d, Geometry g, string n, Point label, bool on)
         {

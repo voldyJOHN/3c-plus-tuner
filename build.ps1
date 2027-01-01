@@ -14,6 +14,6 @@ if ($LASTEXITCODE) { throw 'Some checks failed, so the app was not built.' }
 $icon = @(if (Test-Path "$root\src\logo.ico") { "/win32icon:$root\src\logo.ico" })
 & "$fw\csc.exe" @common @icon /target:winexe "/r:$fw\System.Windows.Forms.dll" "/r:$fw\System.Drawing.dll" "/r:$fw\Microsoft.CSharp.dll" "/resource:$root\src\logo.ico,logo.ico" "/out:$root\3C+ Tuner.exe" "/resource:$root\src\Main.xaml,Main.xaml" `
     "/r:$wpf\PresentationFramework.dll" "/r:$wpf\PresentationCore.dll" "/r:$wpf\WindowsBase.dll" "/r:$fw\System.Xaml.dll" `
-    "$root\src\Core.cs" "$root\src\VirtualPad.cs" "$root\src\Visuals.cs" "$root\src\Desktop.cs" "$root\src\Mapping.cs" "$root\src\GameTypes.cs" "$root\src\App.cs"
+    "$root\src\Core.cs" "$root\src\VirtualPad.cs" "$root\src\Visuals.cs" "$root\src\Model3D.cs" "$root\src\Desktop.cs" "$root\src\Mapping.cs" "$root\src\Bluetooth.cs" "$root\src\GameTypes.cs" "$root\src\App.cs"
 if ($LASTEXITCODE) { throw 'The app build failed.' }
 'Built 3C+ Tuner.exe'
