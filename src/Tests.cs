@@ -340,6 +340,17 @@ namespace PadTuner
             {
                 Ok(Why.Vibration(true, true, "Normal").Contains("Bluetooth") && Why.Vibration(true, false, "Normal") == "" && Why.Vibration(true, false, "Off").Contains("off") && Why.Vibration(false, false, "Normal") != "", "the vibration test says why it is unavailable");
                 Ok(Why.Extra(true, true).StartsWith("Works now") && Why.Extra(true, false).StartsWith("Cannot") && Why.Extra(false, false).StartsWith("Needs"), "the extra buttons say when they work");
+                Ok(RumblePattern.At("Steady", 2.3).X == 1 && RumblePattern.At("Pulse", 0.1).X == 1 && RumblePattern.At("Pulse", 0.3).X == 0 && RumblePattern.At("Heartbeat", 0.28).Y == 0.7 && RumblePattern.At("Heartbeat", 0.6).Y == 0, "pulse and heartbeat switch on and off");
+                Ok(RumblePattern.At("Build-up", 0).X < 0.1 && RumblePattern.At("Build-up", 2.95).X == 1, "the build-up grows to full");
+                Ok(RumblePattern.At("Wave", 0).X == 1 && RumblePattern.At("Wave", 1).Y == 1 && RumblePattern.At("Wave", 1).X == 0 && RumblePattern.At("Wave", 2).X == 1, "the wave goes left, right and back");
+                {
+                    var felt = new List<Vec>(); var gateway = new object();
+                    using (var run = new Engine(i => new PadState { Connected = i == 0, Slot = i }, null, null, null, null, (i, l, r) => { lock (gateway) felt.Add(new Vec(l, r)); }))
+                    {
+                        run.SetProfile(new Profile()); Until(() => run.State.Connected); run.TestRumble(0.5, 0.5, 0.9, "Pulse"); Thread.Sleep(1200);
+                        lock (gateway) Ok(felt.Count(v => v.X == 0.5 && v.Y == 0.5) == 2 && felt.Count > 3 && felt.Last().X == 0 && felt.Last().Y == 0, "a pulse test beats twice and then stops");
+                    }
+                }
                 var own = new Profile { Shell = "Own", OwnColours = Palette.With("Black", 1, "#FF0000") }; own.Clean();
                 Ok(own.Look() == "#34363C,#FF0000,#B9B7B2,#3C3F44,#C4C2BD", "own colours start from the look being shown");
                 var json = new System.Web.Script.Serialization.JavaScriptSerializer(); var again = json.Deserialize<Profile>(json.Serialize(own)); again.Clean(); Ok(again.Look() == own.Look(), "own colours are saved with the profile");

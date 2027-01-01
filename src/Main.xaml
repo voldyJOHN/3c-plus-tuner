@@ -238,6 +238,7 @@
           <TextBlock x:Name="VibNote" Style="{StaticResource Note}" Margin="0,12,0,16"/>
           <StackPanel x:Name="RumbleHost" Width="440" Margin="0,0,0,18"/>
           <TextBlock Text="Test" Style="{StaticResource Head}" Margin="0,0,0,8"/>
+          <Border Style="{StaticResource SegBox}" Margin="0,0,0,12"><StackPanel x:Name="PatternHost" Orientation="Horizontal"/></Border>
           <StackPanel x:Name="PowerHost" Width="440"/>
           <StackPanel Orientation="Horizontal" Margin="0,8,0,0"><Button x:Name="RumbleL" Content="Left motor"/><Button x:Name="RumbleR" Content="Right motor" Margin="8,0"/><Button x:Name="RumbleBoth" Content="Both"/></StackPanel>
           <TextBlock x:Name="RumbleNote" Style="{StaticResource Note}" Margin="0,8,0,0" Visibility="Collapsed"/>

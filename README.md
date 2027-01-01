@@ -13,7 +13,7 @@ An unofficial Windows app, not made by 8BitDo. It tunes the sticks and triggers,
 - **Calibration and drift check.** Calibration is saved on your PC, not on the controller.
 - **Game mode:** games see a virtual Xbox 360 controller with your settings, button changes, turbo and stick swap.
 - **Keyboard and mouse mode:** move the pointer or scroll with a stick, and map buttons to clicks, keys, media keys and your own combinations of up to four keys, such as Ctrl+Shift+S.
-- **Vibration:** strength for each motor, swap, off, and test buttons.
+- **Vibration:** strength for each motor, swap and off. The test has five modes (steady, pulse, heartbeat, wave and build-up) and lasts 1 to 10 seconds.
 - **Profiles for your games:** give each profile one or more games and it loads when one of them is in front. You can import and export profiles.
 - **Game types:** pick Story or FPS shooting for a profile to set its sticks and triggers in one click. More types can be added in `src/GameTypes.cs`.
 - **Quick mode switching:** hold View and Menu, then press D-pad right or left. Hold both alone for one second to turn the mode off. There is also a keyboard shortcut you can change, and a tray icon.

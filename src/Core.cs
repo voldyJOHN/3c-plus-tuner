@@ -68,6 +68,21 @@ namespace PadTuner
         public void Clean() { Start = Num.Fix(Start, 0, 0.6, 0.05); End = Num.Fix(End, Math.Max(0.2, Start + 0.05), 1, 0.98); }
     }
 
+    // How a vibration test changes over time. X and Y scale the left and right motor.
+    public static class RumblePattern
+    {
+        public static readonly string[] Names = { "Steady", "Pulse", "Heartbeat", "Wave", "Build-up" };
+        public static Vec At(string name, double t)
+        {
+            double k = 1;
+            if (name == "Pulse") k = t % 0.5 < 0.25 ? 1 : 0;
+            else if (name == "Heartbeat") { double b = t % 1; k = b < 0.12 ? 1 : b >= 0.24 && b < 0.34 ? 0.7 : 0; }
+            else if (name == "Build-up") k = (1 + Math.Floor(t % 3 / 3 * 16)) / 16;   // from light to full in three seconds
+            else if (name == "Wave") { double side = Math.Round((0.5 - 0.5 * Math.Cos(Math.PI * t)) * 16) / 16; return new Vec(1 - side, side); }   // left, right and back in two seconds
+            return new Vec(k, k);
+        }
+    }
+
     // Why an option cannot work right now, shown beside it. Empty when it can.
     public static class Why
     {
@@ -907,7 +922,7 @@ namespace PadTuner
         readonly PadBuilder builder = new PadBuilder();
         readonly ModeChord chord = new ModeChord();
         internal event Action<int> ModeRequested;
-        double rumbleUntil = -1, gameL, gameR;
+        string rumblePattern = "Steady"; Vec rumbleFull, rumbleNow; double rumbleFrom, rumbleUntil = -1, gameL, gameR;
 
         readonly Func<int, PadState> read;
         public Engine() : this(PadSources.Read, new WindowsOutput(), () => false, null,
@@ -1034,9 +1049,11 @@ namespace PadTuner
             }
         }
         public void EndCalibration() { lock (gate) calib = null; }
-        public void TestRumble(double l, double r, double duration = 1)
+        public void TestRumble(double l, double r, double duration = 1, string pattern = "Steady")
         {
-            lock (gate) { if (!running || !state.Connected || profile.RumbleMode == "Off") return; var v = profile.Vibration(l, r); rumble(state.Slot, v.X, v.Y); rumbleUntil = clock.Elapsed.TotalSeconds + duration; }
+            lock (gate) { if (!running || !state.Connected || profile.RumbleMode == "Off") return; var v = profile.Vibration(l, r); rumblePattern = pattern; rumbleFull = v; rumbleNow = RumblePattern.At(pattern, 0);
+                rumble(state.Slot, v.X * rumbleNow.X, v.Y * rumbleNow.Y); rumbleFrom = clock.Elapsed.TotalSeconds; rumbleUntil = rumbleFrom + duration;
+            }
         }
 
         public void PowerChanged(bool sleep)
@@ -1132,6 +1149,11 @@ namespace PadTuner
                         {
                             peak.X = Math.Max(peak.X, Shape.Radius(s.LX, s.LY, profile.Left));
                             peak.Y = Math.Max(peak.Y, Shape.Radius(s.RX, s.RY, profile.Right));
+                        }
+                        if (rumbleUntil >= 0 && now < rumbleUntil && rumblePattern != "Steady")
+                        {
+                            var k = RumblePattern.At(rumblePattern, now - rumbleFrom);
+                            if (k.X != rumbleNow.X || k.Y != rumbleNow.Y) { rumbleNow = k; rumble(s.Slot, rumbleFull.X * k.X, rumbleFull.Y * k.Y); }
                         }
                         if (rumbleUntil >= 0 && now >= rumbleUntil) { rumble(s.Slot, 0, 0); rumbleUntil = -1; SendGameRumble(); }
                         if (calib != null) calib.Feed(s, dt);

@@ -473,7 +473,19 @@ namespace PadTuner
             var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(108) }); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
             Grid.SetColumn(pw, 1); g.Children.Add(new TextBlock { Text = "Test strength", VerticalAlignment = VerticalAlignment.Center }); g.Children.Add(pw); F<StackPanel>("PowerHost").Children.Add(g);
             tests = new[] { F<Button>("RumbleL"), F<Button>("RumbleR"), F<Button>("RumbleBoth") };
-            tests[0].Click += (s, e) => engine.TestRumble(power, 0); tests[1].Click += (s, e) => engine.TestRumble(0, power); tests[2].Click += (s, e) => engine.TestRumble(power, power);
+            double length = 3; string pattern = "Steady";
+            var ls = new Slider { Minimum = 1, Maximum = 10, Value = length, TickFrequency = 1, IsSnapToTickEnabled = true, SmallChange = 1, LargeChange = 2, IsMoveToPointEnabled = true }; System.Windows.Automation.AutomationProperties.SetName(ls, "Test length in seconds"); ResetOnDoubleClick(ls, 3);
+            var lt = new TextBlock { Text = "3 s", VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right }; lt.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            ls.ValueChanged += (s, e) => { length = ls.Value; lt.Text = length.ToString("0") + " s"; };
+            var lg = new Grid { Margin = new Thickness(0, 6, 0, 0) }; lg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(108) }); lg.ColumnDefinitions.Add(new ColumnDefinition()); lg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
+            Grid.SetColumn(ls, 1); Grid.SetColumn(lt, 2); lg.Children.Add(new TextBlock { Text = "Test length", VerticalAlignment = VerticalAlignment.Center }); lg.Children.Add(ls); lg.Children.Add(lt); F<StackPanel>("PowerHost").Children.Add(lg);
+            foreach (string n in RumblePattern.Names)
+            {
+                string name = n; var b = new RadioButton { Content = n, GroupName = "Pattern", IsChecked = n == pattern, Style = (Style)win.FindResource("Seg"), ToolTip = n == "Steady" ? "One even vibration" : n == "Pulse" ? "Twice a second" : n == "Heartbeat" ? "Two beats, then a rest" : n == "Build-up" ? "Grows from light to full in three seconds" : "Moves from the left motor to the right and back. Use Both to feel it." };
+                b.Checked += (s, e) => pattern = name; F<StackPanel>("PatternHost").Children.Add(b);
+            }
+            Action<double, double> test = (l, r) => engine.TestRumble(l, r, length, pattern);
+            tests[0].Click += (s, e) => test(power, 0); tests[1].Click += (s, e) => test(0, power); tests[2].Click += (s, e) => test(power, power);
             Action show = () =>
             {
                 custom.Visibility = profile.RumbleMode == "Custom" ? Visibility.Visible : Visibility.Collapsed; headerDirty = true;
