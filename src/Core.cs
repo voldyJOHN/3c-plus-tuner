@@ -68,6 +68,34 @@ namespace PadTuner
         public void Clean() { Start = Num.Fix(Start, 0, 0.6, 0.05); End = Num.Fix(End, Math.Max(0.2, Start + 0.05), 1, 0.98); }
     }
 
+    // Why an option cannot work right now, shown beside it. Empty when it can.
+    public static class Why
+    {
+        public static string Vibration(bool connected, bool bluetooth, string mode)
+        {
+            return !connected ? "Connect the controller to test its motors."
+                : bluetooth ? "Vibration does not work over Bluetooth, here or in games. Slide the switch on the back of the controller to 2.4G and use the USB adapter."
+                : mode == "Off" ? "Vibration is off. Choose Normal or Custom to test it." : "";
+        }
+        public static string Extra(bool connected, bool bluetooth)
+        {
+            const string copy = "With the adapter it can still copy another button: on the controller, hold it with the button to copy, then press the square button.";
+            return bluetooth ? "Works now, over Bluetooth. If a back paddle does nothing, unlock it with the small switch beside it."
+                : connected ? "Cannot be mapped over the USB adapter, only over Bluetooth. " + copy : "Needs the controller connected by Bluetooth. " + copy;
+        }
+    }
+
+    // The colours of the controller picture: body, front buttons, stick rings, sticks, then bumpers, triggers and paddles.
+    public static class Palette
+    {
+        static readonly string[] White = { "#E9E7E2", "#B9B8B4", "#A3A29E", "#9A9996", "#BDBBB6" }, Black = { "#34363C", "#4A4D54", "#B9B7B2", "#3C3F44", "#C4C2BD" }, Green = { "#5E7A4E", "#B9CB5E", "#7A4432", "#B9CB5E", "#8A4E3C" };
+        public static bool Valid(string s) { return s != null && System.Text.RegularExpressions.Regex.IsMatch(s, "^#[0-9A-Fa-f]{6}(,#[0-9A-Fa-f]{6}){4}\\z"); }
+        public static string[] Get(string look) { return Valid(look) ? look.Split(',') : look == "Black" ? (string[])Black.Clone() : look == "Green" ? (string[])Green.Clone() : (string[])White.Clone(); }
+        public static string With(string look, int part, string colour) { var c = Get(look); c[part] = colour; return string.Join(",", c); }
+        // Whether dark letters are easier to read on this colour than light ones.
+        public static bool Light(int r, int g, int b) { return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.46; }
+    }
+
     public class Profile
     {
         public string Name { get; set; }
@@ -86,7 +114,8 @@ namespace PadTuner
         public List<string> Turbo { get; set; }   // game mode: buttons that repeat while held
         public double TurboRate { get; set; }     // presses per second
         public bool SwapSticks { get; set; }      // game mode
-        public string Shell { get; set; }         // colour of the picture: White, Black, Green
+        public string Shell { get; set; }         // colour of the picture: White, Black, Green or Own
+        public string OwnColours { get; set; }    // the five colours used for Own, such as "#102030,..."
         public List<string> Apps { get; set; }    // programs that switch this profile on
         public string App { get; set; }           // the one program older versions stored; Clean moves it to Apps
         public string AppMode { get; set; }       // None, Game, Keyboard
@@ -98,7 +127,7 @@ namespace PadTuner
             LeftTrigger = new TriggerSettings(); RightTrigger = new TriggerSettings();
             Buttons = new Dictionary<string, string>(); PadButtons = new Dictionary<string, string>(); MouseSpeed = 1200;
             RumbleMode = "Normal"; RumbleLeft = RumbleRight = 1;
-            ScrollSpeed = 12; Turbo = new List<string>(); TurboRate = 10; App = ""; GameType = ""; Apps = new List<string>(); AppMode = "None"; Shell = "White";
+            ScrollSpeed = 12; Turbo = new List<string>(); TurboRate = 10; App = ""; GameType = ""; Apps = new List<string>(); AppMode = "None"; Shell = "White"; OwnColours = "";
         }
 
         // What the real motors should do when a game asks for this much vibration.
@@ -109,6 +138,9 @@ namespace PadTuner
             if (RumbleSwap) { double t = l; l = r; r = t; }
             return new Vec(Num.Clamp(l * RumbleLeft, 0, 1), Num.Clamp(r * RumbleRight, 0, 1));
         }
+
+        // The name of a ready-made look, or your own five colours.
+        public string Look() { return Shell == "Own" && OwnColours != "" ? OwnColours : Shell; }
 
         public void Clean()
         {
@@ -125,7 +157,8 @@ namespace PadTuner
                 .Where(a => a != "" && a.Length <= 100).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
             App = "";
             if (PadTuner.GameType.Find(GameType) == null) GameType = "";
-            if (Shell != "Black" && Shell != "Green") Shell = "White";
+            if (!Palette.Valid(OwnColours)) OwnColours = "";
+            if (Shell != "Black" && Shell != "Green" && (Shell != "Own" || OwnColours == "")) Shell = "White";
             if (AppMode != "Game" && AppMode != "Keyboard") AppMode = "None";
             RumbleLeft = Num.Fix(RumbleLeft, 0, 1.5, 1); RumbleRight = Num.Fix(RumbleRight, 0, 1.5, 1);
             var b = new Dictionary<string, string>();

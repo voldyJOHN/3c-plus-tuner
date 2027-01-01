@@ -265,6 +265,7 @@ namespace PadTuner
             prefs = demo ? new Preferences() : Preferences.Read(prefPath);
             var keep = F<CheckBox>("KeepTray"); var start = F<CheckBox>("Startup"); var shortcut = F<CheckBox>("Hotkey"); var solidBox = F<CheckBox>("Solid");
             Action sync = () => { keep.IsChecked = prefs.KeepInTray; start.IsChecked = prefs.Startup; shortcut.IsChecked = prefs.Hotkey; solidBox.IsChecked = !prefs.Flat; };
+            if (RenderCapability.Tier >> 16 == 0) { solidBox.IsEnabled = false; solidBox.Content = "Show the controller in 3D (not available: this computer has no 3D graphics)"; }
             sync(); EndCapture(); ShowPictures();
             if (demo) return;
             var changeKey = F<Button>("RecordKey");

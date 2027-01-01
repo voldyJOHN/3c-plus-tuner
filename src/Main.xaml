@@ -222,7 +222,7 @@
             <TextBlock x:Name="ExtraNote" Style="{StaticResource Note}" Foreground="{DynamicResource Text}" Visibility="Collapsed"/>
             <StackPanel x:Name="KeyEdit">
             <TextBlock Text="In games it acts as" Margin="0,0,0,5"/><ComboBox x:Name="KeyGame" AutomationProperties.Name="In games it acts as"/>
-            <CheckBox x:Name="KeyTurbo" Content="Turbo while held" Margin="0,9,0,0"/><StackPanel x:Name="TurboHost" Margin="0,7,0,0"/>
+            <CheckBox x:Name="KeyTurbo" Content="Turbo in Game mode" Margin="0,9,0,0"/><StackPanel x:Name="TurboHost" Margin="0,7,0,0"/>
             <TextBlock Text="On keyboard and mouse" Margin="0,8,0,5"/><ComboBox x:Name="KeyMap" AutomationProperties.Name="On keyboard and mouse"/>
             <DockPanel Margin="0,7,0,0"><Button x:Name="Record" Content="Record keys" ToolTip="Press up to four keys together, such as Ctrl+Shift+S"/>
               <TextBlock x:Name="RecordNote" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="9,0,0,0" Text="Up to 4 together"/></DockPanel></StackPanel>
@@ -240,6 +240,7 @@
           <TextBlock Text="Test" Style="{StaticResource Head}" Margin="0,0,0,8"/>
           <StackPanel x:Name="PowerHost" Width="440"/>
           <StackPanel Orientation="Horizontal" Margin="0,8,0,0"><Button x:Name="RumbleL" Content="Left motor"/><Button x:Name="RumbleR" Content="Right motor" Margin="8,0"/><Button x:Name="RumbleBoth" Content="Both"/></StackPanel>
+          <TextBlock x:Name="RumbleNote" Style="{StaticResource Note}" Margin="0,8,0,0" Visibility="Collapsed"/>
         </StackPanel></ScrollViewer></TabItem>
         <TabItem Header="Profile"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel MaxWidth="460" HorizontalAlignment="Left">
           <TextBlock Text="Automatic profile switching" Style="{StaticResource Head}" Margin="0,0,0,5"/>
@@ -255,8 +256,9 @@
           <TextBlock x:Name="TypeNote" Style="{StaticResource Note}" Margin="0,6,0,0"/>
           <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,10,0,0"><StackPanel>
             <TextBlock Text="Controller colour" Margin="0,0,0,5"/>
-            <Border Style="{StaticResource SegBox}" Margin="0,0,0,12"><StackPanel Orientation="Horizontal">
-              <RadioButton x:Name="ShellWhite" Content="Frost white" Style="{StaticResource Seg}"/><RadioButton x:Name="ShellBlack" Content="Stealth black" Style="{StaticResource Seg}"/><RadioButton x:Name="ShellGreen" Content="Avocado green" Style="{StaticResource Seg}"/></StackPanel></Border>
+            <Border Style="{StaticResource SegBox}" Margin="0,0,0,8"><StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="ShellWhite" Content="Frost white" Style="{StaticResource Seg}"/><RadioButton x:Name="ShellBlack" Content="Stealth black" Style="{StaticResource Seg}"/><RadioButton x:Name="ShellGreen" Content="Avocado green" Style="{StaticResource Seg}"/><RadioButton x:Name="ShellOwn" Content="Your own" Style="{StaticResource Seg}"/></StackPanel></Border>
+            <WrapPanel x:Name="Colours" Margin="0,0,0,8"/>
             <TextBlock Text="Profile files" Style="{StaticResource Head}" Margin="0,0,0,8"/>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
               <Button x:Name="Import" Content="Import profile"/><Button x:Name="Export" Content="Export profile" Margin="8,0"/><Button x:Name="OpenFolder" Content="Open folder"/>

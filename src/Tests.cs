@@ -337,6 +337,16 @@ namespace PadTuner
 
         static int Main(string[] args)
         {
+            {
+                Ok(Why.Vibration(true, true, "Normal").Contains("Bluetooth") && Why.Vibration(true, false, "Normal") == "" && Why.Vibration(true, false, "Off").Contains("off") && Why.Vibration(false, false, "Normal") != "", "the vibration test says why it is unavailable");
+                Ok(Why.Extra(true, true).StartsWith("Works now") && Why.Extra(true, false).StartsWith("Cannot") && Why.Extra(false, false).StartsWith("Needs"), "the extra buttons say when they work");
+                var own = new Profile { Shell = "Own", OwnColours = Palette.With("Black", 1, "#FF0000") }; own.Clean();
+                Ok(own.Look() == "#34363C,#FF0000,#B9B7B2,#3C3F44,#C4C2BD", "own colours start from the look being shown");
+                var json = new System.Web.Script.Serialization.JavaScriptSerializer(); var again = json.Deserialize<Profile>(json.Serialize(own)); again.Clean(); Ok(again.Look() == own.Look(), "own colours are saved with the profile");
+                own.Shell = "Green"; own.Clean(); Ok(own.Look() == "Green" && own.OwnColours != "", "own colours are kept when a ready-made look is used");
+                var broken = new Profile { Shell = "Own", OwnColours = "#12,red" }; broken.Clean(); Ok(broken.Look() == "White" && broken.OwnColours == "", "damaged colours fall back to white");
+                Ok(Palette.Get("White")[0] == "#E9E7E2", "changing a colour leaves the ready-made looks alone");
+            }
             var s = new StickSettings { DeadZone = 0.1, OuterZone = 1 };
             Ok(Shape.Stick(0.06, 0.06, s).X == 0, "inside dead zone is zero");
             Ok(Near(Shape.Stick(1, 0, s).X, 1), "full tilt is one");

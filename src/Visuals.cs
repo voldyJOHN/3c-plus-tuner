@@ -32,15 +32,25 @@ namespace PadTuner
 
     public class ShellColours
     {
-        public readonly Brush Shell, Side, Keys, Text, Ring; public readonly Pen Edge;
+        public readonly Brush Shell, Side, Keys, Text, Ring, Trim, TrimText, Cap; public readonly Pen Edge;
         ShellColours(string a, string b, string k1, string k2, string text, string ring, string edge)
         {
             Shell = Ink.Fade(a, b); Side = Ink.Fade(k2, k1); Keys = Ink.Fade(k1, k2); Text = Ink.B(text); Ring = Ink.B(ring); Edge = Ink.P(Ink.B(edge), 1);
+            Trim = Keys; TrimText = Text; Cap = Ink.Fade("#4A5053", "#23282A");
+        }
+        static readonly Brush Dark = Ink.B("#202426"), Pale = Ink.B("#E4E2DD");
+        static Brush Shade(Color c, out Brush text) { text = Palette.Light(c.R, c.G, c.B) ? Dark : Pale; return Shade(c); }
+        static Brush Shade(Color c) { var b = new LinearGradientBrush(Color.Multiply(c, 1.06f), Color.Multiply(c, 0.84f), 90); b.Freeze(); return b; }
+        ShellColours(string look)
+        {
+            var c = Array.ConvertAll(Palette.Get(look), s => (Color)ColorConverter.ConvertFromString(s));
+            Shell = Shade(c[0]); Keys = Shade(c[1], out Text); Ring = Shade(c[2]); Cap = Shade(c[3]); Trim = Side = Shade(c[4], out TrimText);
+            Edge = Ink.P(new SolidColorBrush(Palette.Light(c[0].R, c[0].G, c[0].B) ? Color.Multiply(c[0], 0.6f) : Color.Add(Color.Multiply(c[0], 0.8f), Color.FromRgb(60, 60, 60))), 1);
         }
         static readonly ShellColours White = new ShellColours("#F4F2ED", "#CFCBC3", "#C2BFB8", "#A19E97", "#2B2D2C", "#8D8A84", "#8C877B"),
             Black = new ShellColours("#45474F", "#26272D", "#33353B", "#1C1D21", "#DAD8D2", "#9B9890", "#6A6D76"),
             Green = new ShellColours("#7C9769", "#50683F", "#CDD37C", "#A3AA55", "#2F3B1C", "#6A3A2A", "#9DB48C");
-        public static ShellColours Get(string n) { return n == "Black" ? Black : n == "Green" ? Green : White; }
+        public static ShellColours Get(string n) { return n == "Black" ? Black : n == "Green" ? Green : Palette.Valid(n) ? new ShellColours(n) : White; }
     }
 
     // The 3C+ from the front or the back, drawn in a 440 by 296 space and scaled to fit.
@@ -62,7 +72,7 @@ namespace PadTuner
         // The left paddle seen from the front: narrow end up and towards the middle, as in the manual's diagram.
         public static readonly Geometry Paddle = Move(Ink.G("M 154,176 C 153,168 144,168 134,163 C 116,154 94,161 88,180 C 83,200 94,214 110,209 C 126,204 132,194 145,189 C 152,186 155,182 154,176 Z"), new RotateTransform(-40, 120, 185).Value * new Matrix(0.88, 0, 0, 0.88, 32.4, 7.2));
         static readonly Geometry BackPL = Move(Paddle, new Matrix(1, 0, 0, -1, 0, 336)), BackPR = Flip(BackPL);
-        static readonly Brush Shadow = MakeShadow(), CapTop = Ink.Fade("#4A5053", "#23282A"), Plate = Ink.B("#1D2022"), Slot = Ink.B("#66000000");
+        static readonly Brush Shadow = MakeShadow(), Plate = Ink.B("#1D2022"), Slot = Ink.B("#66000000");
         static readonly Pen HoverPen = Ink.P(Ink.Live, 2.2), PickPen = Ink.P(Ink.Live, 1.6), RimPen = Ink.P(Ink.B("#565E61"), 1.2), LivePen = Ink.P(Ink.Live, 3), HomePen = Ink.P(Ink.B("#F7F5EF"), 2.2), HomeLive = Ink.P(Ink.Live, 3);
         static readonly Point LS = new Point(116, 113), RS = new Point(271, 172);
         public static readonly Point Pad = new Point(169, 172);
@@ -156,7 +166,7 @@ namespace PadTuner
             bool on = Down(n), moved = v.X != 0 || v.Y != 0; d.DrawEllipse(c.Ring, c.Edge, at, 29, 29); d.DrawEllipse(Ink.Well, null, at, 25, 25);
             if (Hover == n || Picked == n) d.DrawEllipse(null, Mark(n, null), at, 32, 32);
             var p = new Point(at.X + v.X * 9, at.Y - v.Y * 9);
-            d.DrawEllipse(CapTop, on || moved ? LivePen : RimPen, p, 18, 18); d.DrawEllipse(on ? Ink.Live : Ink.Well, null, p, 11, 11);
+            d.DrawEllipse(c.Cap, on || moved ? LivePen : RimPen, p, 18, 18); d.DrawEllipse(on ? Ink.Live : Ink.Well, null, p, 11, 11);
         }
 
         void Back(DrawingContext d)
@@ -173,13 +183,13 @@ namespace PadTuner
         }
         void Plain(DrawingContext d, Geometry g, string n, Point label, bool on)
         {
-            d.DrawGeometry(on ? Ink.Live : c.Keys, Mark(n, c.Edge), g); Ink.Text(d, n, label, 11, on ? Ink.OnLive : c.Text);
+            d.DrawGeometry(on ? Ink.Live : c.Trim, Mark(n, c.Edge), g); Ink.Text(d, n, label, 11, on ? Ink.OnLive : c.TrimText);
         }
         void Pull(DrawingContext d, Geometry g, string n, double v, Point label)
         {
-            d.DrawGeometry(c.Keys, Mark(n, c.Edge), g); var b = g.Bounds;
+            d.DrawGeometry(c.Trim, Mark(n, c.Edge), g); var b = g.Bounds;
             if (v > 0) { d.PushClip(g); d.DrawRectangle(Ink.Live, null, new Rect(b.X, b.Y, b.Width, b.Height * v)); d.Pop(); }
-            Ink.Text(d, n, label, 12, v > 0.55 ? Ink.OnLive : c.Text);
+            Ink.Text(d, n, label, 12, v > 0.55 ? Ink.OnLive : c.TrimText);
         }
 
         // The logo: this controller with one stick pushed, on a clear background. The outline keeps it visible on white.

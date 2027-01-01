@@ -365,12 +365,11 @@ namespace PadTuner
         public void Colour(string name)
         {
             if (colours == name) return; colours = name;
-            // Shell, front buttons, stick rings, sticks, then bumpers, triggers and paddles.
-            string[] c = name == "Black" ? new[] { "#34363C", "#4A4D54", "#B9B7B2", "#3C3F44", "#C4C2BD" } : name == "Green" ? new[] { "#5E7A4E", "#B9CB5E", "#7A4432", "#B9CB5E", "#8A4E3C" } : new[] { "#E9E7E2", "#B9B8B4", "#A3A29E", "#9A9996", "#BDBBB6" };
-            shell.Color = C(c[0]); ring.Color = C(c[2]); flat.Color = Mix(C(c[0]), C(c[1]), name == "White" ? 0.25 : name == "Black" ? 0.6 : 0.1);
-            // The black controller has light letters on its dark front buttons.
-            Color ink = C("#202426"), pale = C("#E4E2DD"); icon.Color = name == "Black" ? C("#B9B7B2") : C("#3A4043");
-            foreach (var l in letters) l.Key.Color = l.Key.AmbientColor = name == "Black" && (l.Value.Length == 1 || l.Value == "View" || l.Value == "Menu") ? pale : ink;
+            string[] c = Palette.Get(name);
+            shell.Color = C(c[0]); ring.Color = C(c[2]); flat.Color = Mix(C(c[0]), C(c[1]), name == "Black" ? 0.6 : name == "Green" ? 0.1 : 0.25);
+            // Letters are dark on light buttons and light on dark ones.
+            Color ink = C("#202426"), pale = C("#E4E2DD"); Func<Color, bool> light = k => Palette.Light(k.R, k.G, k.B); icon.Color = light(flat.Color) ? C("#3A4043") : C("#B9B7B2");
+            foreach (var l in letters) l.Key.Color = l.Key.AmbientColor = light(l.Value.Length == 1 ? C(c[1]) : l.Value == "View" || l.Value == "Menu" ? flat.Color : C(c[4])) ? ink : pale;
             foreach (var p in parts.Values)
             {
                 string n = p.Name; p.On = -1;

@@ -247,6 +247,18 @@ namespace PadTuner
             };
         }
 
+        // The ordinary Windows colour window. Null when it is cancelled.
+        string PickColour(string now, string[] others)
+        {
+            Func<string, System.Drawing.Color> from = System.Drawing.ColorTranslator.FromHtml;
+            using (var d = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = from(now), CustomColors = others.Select(o => System.Drawing.ColorTranslator.ToOle(from(o))).ToArray() })
+            {
+                var owner = new System.Windows.Forms.NativeWindow(); owner.AssignHandle(new System.Windows.Interop.WindowInteropHelper(win).Handle);
+                try { return d.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK ? string.Format("#{0:X2}{1:X2}{2:X2}", d.Color.R, d.Color.G, d.Color.B) : null; }
+                finally { owner.ReleaseHandle(); }
+            }
+        }
+
         static void ResetOnDoubleClick(Slider slider, double value)
         {
             slider.ToolTip = "Double-click to reset.";
@@ -376,7 +388,7 @@ namespace PadTuner
                 System.Windows.Automation.AutomationProperties.SetName(turbo, Label(picked) + " turbo while held");
                 F<TextBlock>("KeyName").Text = Label(picked); bool extra = Inputs.Extra.Contains(picked); var en = F<TextBlock>("ExtraNote");
                 en.Visibility = extra ? Visibility.Visible : Visibility.Collapsed;
-                en.Text = "Works here when the controller is connected by Bluetooth. Over the USB adapter it can only copy other buttons: on the controller, hold it with the button to copy, then press the square button.";
+                en.Text = Why.Extra(reached, overBluetooth);
                 kg.SelectedIndex = Array.IndexOf(ids, profile.PadButtons.TryGetValue(picked, out to) ? to : extra ? "Off" : picked);
                 ShowAction(km, profile.Buttons.TryGetValue(picked, out act) ? act : "None");
                 turbo.IsChecked = profile.Turbo.Contains(picked); rate.Visibility = turbo.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -483,15 +495,30 @@ namespace PadTuner
                 string id = n; var b = F<RadioButton>("Auto" + n);
                 Chosen(b, () => { profile.AppMode = id; Changed(); }); refresh.Add(() => b.IsChecked = profile.AppMode == id);
             }
-            foreach (var n in new[] { "White", "Black", "Green" })
+            // Each part of the picture can have its own colour. Choosing one starts from the colours being shown.
+            var swatches = new List<Border>(); Action paint = () =>
+            {
+                string look = profile.Look(); pad.Shell = rear.Shell = look; var c = Palette.Get(look); dirty = true;
+                for (int i = 0; i < swatches.Count; i++) swatches[i].Background = Ink.B(c[i]);
+            };
+            string[] partNames = { "Body", "Buttons", "Stick rings", "Sticks", "Triggers" };
+            for (int i = 0; i < partNames.Length; i++)
+            {
+                int part = i; var swatch = new Border { Width = 15, Height = 15, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1), BorderBrush = Res("Outline"), Margin = new Thickness(0, 0, 7, 0) }; swatches.Add(swatch);
+                var inside = new StackPanel { Orientation = Orientation.Horizontal }; inside.Children.Add(swatch); inside.Children.Add(new TextBlock { Text = partNames[i], VerticalAlignment = VerticalAlignment.Center });
+                var b = new Button { Content = inside, Padding = new Thickness(7, 6, 8, 6), Margin = new Thickness(0, 0, 5, 6), ToolTip = i == 4 ? "Choose the colour of the bumpers, triggers, L4, R4 and paddles" : "Choose the colour" };
+                System.Windows.Automation.AutomationProperties.SetName(b, partNames[i] + " colour"); F<WrapPanel>("Colours").Children.Add(b);
+                b.Click += (s, e) => { var p = profile; var now = Palette.Get(p.Look()); string got = PickColour(now[part], now); if (got == null || p != profile) return; p.OwnColours = Palette.With(p.Look(), part, got); p.Shell = "Own"; Changed(); Refresh(); };
+            }
+            foreach (var n in new[] { "White", "Black", "Green", "Own" })
             {
                 string id = n; var b = F<RadioButton>("Shell" + n);
-                Chosen(b, () => { profile.Shell = pad.Shell = rear.Shell = id; Changed(); }); refresh.Add(() => b.IsChecked = profile.Shell == id);
+                Chosen(b, () => { if (id == "Own" && profile.OwnColours == "") profile.OwnColours = string.Join(",", Palette.Get(profile.Shell)); profile.Shell = id; paint(); Changed(); }); refresh.Add(() => b.IsChecked = profile.Shell == id);
             }
-            refresh.Add(() => pad.Shell = rear.Shell = profile.Shell);
+            refresh.Add(paint);
             F<Button>("ResetAll").Click += (s, e) =>
             {
-                var p = new Profile { Name = profile.Name, Apps = profile.Apps, AppMode = profile.AppMode, Shell = profile.Shell };
+                var p = new Profile { Name = profile.Name, Apps = profile.Apps, AppMode = profile.AppMode, Shell = profile.Shell, OwnColours = profile.OwnColours };
                 Keep(profile.Left, p.Left); Keep(profile.Right, p.Right); profile = p; Refresh(); Changed();
                 F<TextBlock>("ProfNote").Text = "Settings reset. Undo brings them back.";
             };
@@ -807,13 +834,14 @@ namespace PadTuner
             pad.State = s; pad.L = s.Connected ? Shape.Stick(s.LX, s.LY, profile.Left) : new Vec(); pad.R = s.Connected ? Shape.Stick(s.RX, s.RY, profile.Right) : new Vec();
             pad.TL = Shape.Trigger(s.LT, profile.LeftTrigger); pad.TR = Shape.Trigger(s.RT, profile.RightTrigger); pad.InvalidateVisual();
             rear.State = s; rear.TL = pad.TL; rear.TR = pad.TR; if (s.LT + s.RT > 0 || rearOn || redraw || pressed != 0 || (s.Buttons & (0x300 | Inputs.ExtraBits)) != 0) rear.InvalidateVisual(); rearOn = s.LT + s.RT > 0 || (s.Buttons & (0x300 | Inputs.ExtraBits)) != 0;
-            if (solid != null && !prefs.Flat) { solid.Colour(profile.Shell); solid.Show(s, pad.L, pad.R, pad.TL, pad.TR, pad.Picked, solidHover); }
+            if (solid != null && !prefs.Flat) { solid.Colour(profile.Look()); solid.Show(s, pad.L, pad.R, pad.TL, pad.TR, pad.Picked, solidHover); }
             if (tabs.SelectedIndex == 0) { Plot(graphL, s.LX, s.LY, profile.Left, pad.L); Plot(graphR, s.RX, s.RY, profile.Right, pad.R); }
             numL.Text = string.Format("Left stick  {0:0.00}, {1:0.00}", pad.L.X, pad.L.Y); numR.Text = string.Format("Right stick  {0:0.00}, {1:0.00}", pad.R.X, pad.R.Y);
         }
 
         static void Plot(StickGraph g, double x, double y, StickSettings s, Vec o) { g.RawX = x; g.RawY = y; g.Set = s; g.Out = o; g.InvalidateVisual(); }
 
+        bool reached, overBluetooth;
         void Header(PadState s)
         {
             bool map = engine.Mapping, gm = engine.GameMode, cal = engine.Calibrating;
@@ -838,8 +866,16 @@ namespace PadTuner
             F<Button>("ResetCal").IsEnabled = !cal;
             F<Button>("Drift").IsEnabled = !demo && s.Connected && !cal;
             F<Button>("StickMouse").IsEnabled = free;
-            note.Text = demo ? "Preview only" : starting ? "Starting mode... Select Off to cancel." : stopping ? "Removing virtual controller..." : map ? "Hold View and Menu to turn off." : gm ? "In your game, choose controller " + (slot + 1) + "." : err != "" ? err : hotError;
-            foreach (var b in tests) b.IsEnabled = !demo && s.Connected && profile.RumbleMode != "Off";
+            note.Text = demo ? "Preview only" : starting ? "Starting mode... Select Off to cancel." : stopping ? "Removing virtual controller..." : map ? "Hold View and Menu to turn off." : gm ? "In your game, choose controller " + (slot + 1) + "." : err != "" ? err : hotError != "" ? hotError : !s.Connected ? "Connect the controller to choose a mode." : "";
+            bool wireless = s.Connected && s.Slot == PadSources.BluetoothSlot; foreach (var b in tests) b.IsEnabled = !demo && s.Connected && !wireless && profile.RumbleMode != "Off";
+            var why = F<TextBlock>("RumbleNote"); why.Text = Why.Vibration(s.Connected, wireless, profile.RumbleMode); why.Visibility = why.Text == "" ? Visibility.Collapsed : Visibility.Visible;
+            reached = s.Connected; overBluetooth = wireless; F<TextBlock>("ExtraNote").Text = Why.Extra(reached, overBluetooth);
+            // Only replaces its own message, so a calibration or drift result stays.
+            foreach (string id in new[] { "CalText", "DriftResult" })
+            {
+                var t = F<TextBlock>(id); string need = id == "CalText" ? "Connect the controller to calibrate its sticks." : "Connect the controller first.", normal = id == "CalText" ? "Saved in this profile. Calibration turns both modes off." : "";
+                if (!s.Connected && !cal && t.Text == normal) t.Text = need; else if (s.Connected && t.Text == need) t.Text = normal;
+            }
         }
 
         void ShowCalibration(Calibrator c)
