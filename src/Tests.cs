@@ -368,6 +368,16 @@ namespace PadTuner
                         Ok(Until(() => run.Mapping && run.State.Slot == 0) && Until(() => Volatile.Read(ref moved.Count) > had + 5), "the pointer keeps working after moving from Bluetooth to the adapter");
                     }
                 }
+                Ok(PadSources.LinkName(0x2DC82069) == "2.4G adapter" && PadSources.LinkName(0x2DC82066) == "USB cable" && PadSources.LinkName(0x045E028E) == "" && PadSources.Link(4) == "Bluetooth" && PadSources.Link(-1) == "", "connection names");
+                {
+                    var cell = new BatteryLife(); double hours = -1, early = -1;
+                    for (int t = 0; t <= 7200; t += 10) { hours = cell.Add(80 - t / 720, t); if (t == 3000) early = hours; }
+                    Ok(early < 0, "battery time waits for enough information"); Ok(Math.Abs(hours - 14) < 0.1, "battery time at 5% an hour is right");
+                    Ok(cell.Add(95, 7210) < 0, "charging starts the battery estimate again");
+                    for (int t = 7220; t < 14420; t += 10) hours = cell.Add(95 - (t - 7220) / 720, t);
+                    Ok(hours > 0 && cell.Add(85, 14600) < 0, "a break starts the battery estimate again");
+                    Ok(BatteryLife.Text(-1) == "" && BatteryLife.Text(0.4) == "less than 1 h left" && BatteryLife.Text(13.6) == "about 14 h left", "battery time text");
+                }
                 var own = new Profile { Shell = "Own", OwnColours = Palette.With("Black", 1, "#FF0000") }; own.Clean();
                 Ok(own.Look() == "#34363C,#FF0000,#B9B7B2,#3C3F44,#C4C2BD", "own colours start from the look being shown");
                 var json = new System.Web.Script.Serialization.JavaScriptSerializer(); var again = json.Deserialize<Profile>(json.Serialize(own)); again.Clean(); Ok(again.Look() == own.Look(), "own colours are saved with the profile");

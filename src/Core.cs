@@ -99,7 +99,7 @@ namespace PadTuner
         {
             const string copy = "With the adapter it can still copy another button: on the controller, hold it with the button to copy, then press the square button.";
             return bluetooth ? "Works now, over Bluetooth. If a back paddle does nothing, unlock it with the small switch beside it."
-                : connected ? "Cannot be mapped over the USB adapter, only over Bluetooth. " + copy : "Needs the controller connected by Bluetooth. " + copy;
+                : connected ? "Cannot be mapped over the USB adapter or cable, only over Bluetooth. " + copy : "Needs the controller connected by Bluetooth. " + copy;
         }
     }
 
@@ -773,11 +773,38 @@ namespace PadTuner
         public static PadState Bluetooth { get { return Volatile.Read(ref bluetooth); } set { Volatile.Write(ref bluetooth, value); } }
         public static PadState Read(int slot) { return slot == BluetoothSlot ? Bluetooth : XInput.Read(slot); }
         public static string Name(int slot) { return slot == BluetoothSlot ? "the Bluetooth controller" : "controller " + (slot + 1); }
+        // How the controller is connected, or empty when Windows does not say.
+        public static string Link(int slot) { return slot == BluetoothSlot ? "Bluetooth" : slot < 0 ? "" : LinkName(XInput.Product(slot)); }
+        public static string LinkName(uint product) { return product == 0x2DC82069 ? "2.4G adapter" : product == 0x2DC82066 ? "USB cable" : ""; }
         public static string Battery(int slot)
         {
             if (slot != BluetoothSlot) return XInput.Battery(slot);
             int b = Bluetooth.Battery; return b < 0 ? "" : "battery " + b + "%";
         }
+    }
+
+    // Estimates the time left from how fast the percentage falls. It counts from one drop to a later one,
+    // needs 5% and 10 minutes before it says anything, and starts again after charging or reconnecting.
+    public class BatteryLife
+    {
+        int low = -1, startLevel = -1; double startTime, seen; double rate;
+        public void Reset() { low = startLevel = -1; rate = 0; }
+        // Returns the hours left, or -1 while that is not known.
+        public double Add(int percent, double now)
+        {
+            if (percent < 0) { Reset(); return -1; }
+            if (low >= 0 && (percent > low + 1 || now - seen > 30)) Reset();
+            seen = now;
+            if (low < 0) { low = percent; return -1; }
+            if (percent < low)
+            {
+                low = percent;
+                if (startLevel < 0) { startLevel = percent; startTime = now; }
+                else if (startLevel - percent >= 5 && now - startTime >= 600) rate = (startLevel - percent) / (now - startTime);
+            }
+            return rate > 0 ? low / rate / 3600 : -1;
+        }
+        public static string Text(double hours) { return hours < 0 ? "" : hours < 1 ? "less than 1 h left" : "about " + Math.Round(hours) + " h left"; }
     }
 
     public static class BluetoothReport
@@ -828,6 +855,14 @@ namespace PadTuner
                 Connected = true, Slot = slot, Buttons = s.Buttons, LT = s.LT, RT = s.RT,
                 LX = Num.Axis(s.LX), LY = Num.Axis(s.LY), RX = Num.Axis(s.RX), RY = Num.Axis(s.RY)
             };
+        }
+        // Which device is in this slot, as its maker and product numbers. 0 when Windows does not say.
+        [DllImport("xinput1_4.dll", EntryPoint = "#108")] static extern uint XInputGetCapabilitiesEx(uint one, uint i, uint flags, byte[] caps);
+        public static uint Product(int slot)
+        {
+            var b = new byte[64];
+            try { if (slot < 0 || XInputGetCapabilitiesEx(1, (uint)slot, 0, b) != 0) return 0; } catch (EntryPointNotFoundException) { return 0; }
+            return (uint)BitConverter.ToUInt16(b, 20) << 16 | BitConverter.ToUInt16(b, 22);
         }
         [StructLayout(LayoutKind.Sequential)]
         struct BatteryInfo { public byte Type, Level; }

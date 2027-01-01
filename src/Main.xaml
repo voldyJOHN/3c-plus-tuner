@@ -181,15 +181,16 @@
     <Grid Grid.Row="1" Grid.Column="1" Margin="20,18,24,16">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
       <DockPanel Margin="0,0,0,18" LastChildFill="False">
-        <ComboBox x:Name="Profiles" Width="180" AutomationProperties.Name="Profile"/>
-        <Button x:Name="NewProfile" Content="Copy profile" Margin="8,0,0,0"/>
+        <ComboBox x:Name="Profiles" Width="180" AutomationProperties.Name="Profile" ToolTip="Choose a profile"/>
+        <Button x:Name="SaveProfile" Content="Save" Margin="8,0,0,0" ToolTip="Saves this profile now (Ctrl+S). Changes also save by themselves."/>
+        <Button x:Name="NewProfile" Content="Save as new" Margin="8,0,0,0" ToolTip="Saves these settings as a new profile. The current profile stays as it is."/>
         <Button x:Name="Undo" Content="Undo" Margin="8,0,0,0" ToolTip="Takes back your last change (Ctrl+Z)"/>
         <Popup x:Name="NamePop" KeyboardNavigation.TabNavigation="Cycle" StaysOpen="False" Placement="Bottom" PlacementTarget="{Binding ElementName=NewProfile}" AllowsTransparency="True">
           <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,4,0,0">
             <StackPanel Width="220" KeyboardNavigation.TabNavigation="Cycle"><TextBlock Text="New profile name" Foreground="{DynamicResource Text}" Margin="0,0,0,6"/>
               <TextBox x:Name="NameBox" AutomationProperties.Name="New profile name" MaxLength="40" Padding="6,5" Background="{DynamicResource Well}" Foreground="{DynamicResource Text}" CaretBrush="{DynamicResource Text}" BorderBrush="{DynamicResource Outline}"/>
               <TextBlock x:Name="NameError" Foreground="{DynamicResource Accent}" Margin="0,5,0,5"/>
-              <Button x:Name="NameOk" Content="Create" Background="{DynamicResource Highlight}"/></StackPanel></Border></Popup>
+              <Button x:Name="NameOk" Content="Save" Background="{DynamicResource Highlight}"/></StackPanel></Border></Popup>
         <TextBlock x:Name="SaveNote" MaxWidth="130" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
       </DockPanel>
       <TabControl x:Name="Tabs" AutomationProperties.Name="Tuner pages" KeyboardNavigation.TabNavigation="Continue" Grid.Row="1" Background="Transparent" BorderThickness="0" Padding="0,18,0,0" Foreground="{DynamicResource Text}">

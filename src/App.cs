@@ -33,7 +33,7 @@ namespace PadTuner
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 
         Engine engine; ProfileStore store; Profile profile; Window win; bool loading, starting, demo, closing;
-        DispatcherTimer saveTimer, idle; Timer watch; int watchBusy; volatile string battery = "";
+        DispatcherTimer saveTimer, idle; Timer watch; int watchBusy; volatile string battery = ""; volatile Tuple<int, string> link = Tuple.Create(-1, ""); readonly BatteryLife life = new BatteryLife();
         PadView pad, rear; StickGraph graphL, graphR; TextBlock numL, numR, status, note; Ellipse dot; RadioButton off, game, keys; TabControl tabs; Button[] tests;
         readonly Stopwatch clock = Stopwatch.StartNew();
         readonly List<Action> refresh = new List<Action>();
@@ -571,8 +571,13 @@ namespace PadTuner
                 else if (e.Key == Key.Enter) { e.Handled = true; CreateProfile(); }
             };
             F<Button>("Undo").Click += (s, e) => UndoLast();
+            F<Button>("SaveProfile").Click += (s, e) => SaveClicked();
+            win.PreviewKeyDown += (s, e) => { if (!capturing && !recording && e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control) { SaveClicked(); e.Handled = true; } };
             win.PreviewKeyDown += (s, e) => { if (!capturing && !recording && e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && !(e.OriginalSource is TextBox)) { UndoLast(); e.Handled = true; } };
         }
+
+        // Changes save by themselves. This saves at once and shows the time, so you can see it worked.
+        void SaveClicked() { if (SaveNow()) F<TextBlock>("SaveNote").Text = "Saved at " + DateTime.Now.ToString("t"); }
 
         void CreateProfile()
         {
@@ -639,7 +644,9 @@ namespace PadTuner
             try
             {
                 int ticket = engine.Generation;
-                battery = PadSources.Battery(engine.State.Slot);
+                int from = engine.State.Slot; link = Tuple.Create(from, PadSources.Link(from));
+                string left = BatteryLife.Text(life.Add(from == PadSources.BluetoothSlot ? PadSources.Bluetooth.Battery : -1, clock.Elapsed.TotalSeconds));
+                battery = PadSources.Battery(from) + (left == "" ? "" : ", " + left);
                 var map = autoMap; string now = autoApp;
                 if (now != null)
                 {
@@ -772,7 +779,7 @@ namespace PadTuner
         // Cache individual fields so drawing an unchanged header allocates no strings.
         bool headerDirty = true;
         int lastFlags, lastSource, lastGame, lastRate;
-        string lastError, lastBattery;
+        string lastError, lastBattery, lastLink;
 
         void Visible()
         {
@@ -866,16 +873,17 @@ namespace PadTuner
             bool map = engine.Mapping, gm = engine.GameMode, cal = engine.Calibrating;
             bool waiting = engine.Waiting, stopping = engine.Stopping;
             int slot = engine.GameSlot, rate = (engine.Rate + 5) / 10 * 10;
-            string err = engine.GameError, bat = battery;
+            string err = engine.GameError, bat = battery; var way = link;
+            string by = demo ? "2.4G adapter" : s.Slot == PadSources.BluetoothSlot ? "Bluetooth" : way.Item1 == s.Slot ? way.Item2 : "";
             int flags = (s.Connected ? 1 : 0) | (map ? 2 : 0) | (gm ? 4 : 0) | (cal ? 8 : 0) |
                 (waiting ? 16 : 0) | (stopping ? 32 : 0) | (starting ? 64 : 0);
             if (!headerDirty && flags == lastFlags && s.Slot == lastSource && slot == lastGame &&
-                rate == lastRate && err == lastError && bat == lastBattery) return;
+                rate == lastRate && err == lastError && bat == lastBattery && by == lastLink) return;
             headerDirty = false;
             lastFlags = flags; lastSource = s.Slot; lastGame = slot; lastRate = rate;
-            lastError = err; lastBattery = bat;
-            status.Text = s.Connected ? (s.Slot == PadSources.BluetoothSlot ? "Bluetooth controller connected" : "Controller " + (s.Slot + 1) + " connected") + (bat == "" ? "" : ", " + bat) : "No controller found";
-            status.ToolTip = "Reads the controller " + rate + " times a second"; System.Windows.Automation.AutomationProperties.SetHelpText(status, rate.ToString());
+            lastError = err; lastBattery = bat; lastLink = by;
+            status.Text = s.Connected ? (by != "" ? "Connected by " + by : "Controller " + (s.Slot + 1) + " connected") + (bat == "" ? "" : ", " + bat) : "No controller found";
+            status.ToolTip = "Reads the controller " + rate + " times a second." + (!s.Connected ? "" : s.Slot == PadSources.BluetoothSlot ? "\nTime left appears after the battery has dropped by about 5% while connected." : bat == "" ? "\nThe battery level shows when the controller is connected by Bluetooth." : ""); System.Windows.Automation.AutomationProperties.SetHelpText(status, rate.ToString());
             dot.Fill = s.Connected ? Res("Good") : Res("Muted");
             syncing = true; off.IsChecked = !waiting && !starting && !map && !gm; game.IsChecked = gm; keys.IsChecked = map; syncing = false;
             bool free = s.Connected && !starting && !stopping && !cal;
