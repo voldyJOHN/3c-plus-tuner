@@ -1,0 +1,7 @@
+# Your own settings and built files stay on your PC
+profiles/
+profiles-test/
+*.exe
+*.tmp
+*.damaged
+settings.json
