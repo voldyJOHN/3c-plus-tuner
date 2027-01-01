@@ -111,6 +111,42 @@ namespace PadTuner
             };
         }
 
+        // ---- game types ----
+
+        void BuildTypes()
+        {
+            var host = F<StackPanel>("TypeHost");
+            Action<string, string> add = (id, label) =>
+            {
+                var button = new RadioButton { Content = label, Tag = id, Style = (Style)win.FindResource("Seg") };
+                System.Windows.Automation.AutomationProperties.SetName(button, id == "" ? "No game type" : label + " game type");
+                Chosen(button, () => UseType(id));
+                // Clicking the selected type again brings back its settings after you changed some.
+                button.Click += (s, e) => { var t = GameType.Find(id); if (t != null && !t.Matches(profile)) UseType(id); };
+                host.Children.Add(button);
+            };
+            add("", "None"); foreach (var t in GameType.All) add(t.Id, t.Label);
+            refresh.Add(ShowType);
+        }
+
+        void UseType(string id)
+        {
+            var t = GameType.Find(id);
+            if (t == null) profile.GameType = ""; else t.Apply(profile);
+            Refresh(); Changed();
+        }
+
+        void ShowType()
+        {
+            if (profile == null) return;
+            bool was = loading; loading = true;
+            foreach (RadioButton b in F<StackPanel>("TypeHost").Children) b.IsChecked = (string)b.Tag == profile.GameType;
+            loading = was;
+            var t = GameType.Find(profile.GameType);
+            F<TextBlock>("TypeNote").Text = t == null ? "Sets the sticks and triggers for a kind of game. Dead zones and buttons stay the same."
+                : t.Matches(profile) ? t.About : "You changed some settings. Click " + t.Label + " again to restore its settings.";
+        }
+
         void AddGame(string name)
         {
             var note = F<TextBlock>("ProfNote");

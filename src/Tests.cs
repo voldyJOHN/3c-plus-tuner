@@ -245,6 +245,23 @@ namespace PadTuner
             }
         }
 
+        static void TypeTests()
+        {
+            Ok(GameType.All.Select(t => t.Id).Distinct().Count() == GameType.All.Length && GameType.Find("Story") != null && GameType.Find("FPS") != null, "Story and FPS types exist once each");
+            foreach (var t in GameType.All)
+            {
+                var p = Profile.Desktop(); p.Left.DeadZone = 0.11; p.Right.CenterX = 0.03; p.Right.InvertY = true; p.PadButtons["A"] = "B"; int keys = p.Buttons.Count;
+                t.Apply(p); p = p.Copy();
+                Ok(p.GameType == t.Id && t.Matches(p), t.Id + " values are valid and survive saving");
+                Ok(p.Left.DeadZone == 0.11 && p.Right.CenterX == 0.03 && p.Right.InvertY && p.PadButtons["A"] == "B" && p.Buttons.Count == keys && p.Left.Mode == "Mouse", t.Id + " keeps dead zones, calibration and buttons");
+                p.Right.Curve = 2.5; Ok(!t.Matches(p), t.Id + " notices your own changes");
+            }
+            var fps = new Profile(); GameType.Find("FPS").Apply(fps); var story = new Profile(); GameType.Find("Story").Apply(story);
+            Ok(Shape.Trigger(110, fps.RightTrigger) > 0.95 && Shape.Trigger(110, story.RightTrigger) < 0.6, "FPS triggers reach full earlier");
+            Ok(Shape.Stick(0.3, 0, fps.Right).X < Shape.Stick(0.3, 0, story.Right).X && Shape.Stick(0.9, 0, fps.Left).X > 0.99, "FPS aims finer and runs sooner");
+            var odd = new Profile { GameType = "Nope" }; odd.Clean(); Ok(odd.GameType == "", "unknown game type ignored");
+        }
+
         static void MappingTests()
         {
             Ok(Actions.Combine(new[] { 83, 160, 162 }) == "Keys:162+160+83" && Actions.Label("Keys:162+160+83") == "Ctrl+Shift+S", "own combination puts held keys first");
@@ -473,7 +490,7 @@ namespace PadTuner
             try { st.Load("../outside"); } catch (ArgumentException) { rejected = true; }
             Ok(rejected, "invalid profile path rejected before reading");
 
-            MappingTests();
+            MappingTests(); TypeTests();
             TimingTests(); HotkeyTests(); ShortcutTests(); TransferTests(dir);
             Console.WriteLine("{0} checks, {1} failed", count, fails);
             return fails;

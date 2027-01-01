@@ -90,6 +90,7 @@ namespace PadTuner
         public List<string> Apps { get; set; }    // programs that switch this profile on
         public string App { get; set; }           // the one program older versions stored; Clean moves it to Apps
         public string AppMode { get; set; }       // None, Game, Keyboard
+        public string GameType { get; set; }      // Story, FPS or "" for your own settings
 
         public Profile()
         {
@@ -97,7 +98,7 @@ namespace PadTuner
             LeftTrigger = new TriggerSettings(); RightTrigger = new TriggerSettings();
             Buttons = new Dictionary<string, string>(); PadButtons = new Dictionary<string, string>(); MouseSpeed = 1200;
             RumbleMode = "Normal"; RumbleLeft = RumbleRight = 1;
-            ScrollSpeed = 12; Turbo = new List<string>(); TurboRate = 10; App = ""; Apps = new List<string>(); AppMode = "None"; Shell = "White";
+            ScrollSpeed = 12; Turbo = new List<string>(); TurboRate = 10; App = ""; GameType = ""; Apps = new List<string>(); AppMode = "None"; Shell = "White";
         }
 
         // What the real motors should do when a game asks for this much vibration.
@@ -123,6 +124,7 @@ namespace PadTuner
             Apps = (Apps ?? new List<string>()).Concat(new[] { App }).Select(a => (a ?? "").Trim())
                 .Where(a => a != "" && a.Length <= 100).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
             App = "";
+            if (PadTuner.GameType.Find(GameType) == null) GameType = "";
             if (Shell != "Black" && Shell != "Green") Shell = "White";
             if (AppMode != "Game" && AppMode != "Keyboard") AppMode = "None";
             RumbleLeft = Num.Fix(RumbleLeft, 0, 1.5, 1); RumbleRight = Num.Fix(RumbleRight, 0, 1.5, 1);

@@ -459,7 +459,7 @@ namespace PadTuner
 
         void BuildProfile()
         {
-            BuildGames();
+            BuildGames(); BuildTypes();
             foreach (var n in new[] { "None", "Game", "Keyboard" })
             {
                 string id = n; var b = F<RadioButton>("Auto" + n);
@@ -674,7 +674,7 @@ namespace PadTuner
 
         void Changed()
         {
-            ResetDiagnostics(); engine.SetProfile(profile); dirty = true;
+            ResetDiagnostics(); engine.SetProfile(profile); dirty = true; ShowType();
             F<TextBlock>("SaveNote").Text = "Saving";
             saveTimer.Stop(); saveTimer.Start();
         }

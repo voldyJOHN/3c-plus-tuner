@@ -246,6 +246,9 @@
           <TextBlock Text="Then turn on" Margin="0,9,0,5"/>
           <Border Style="{StaticResource SegBox}"><StackPanel Orientation="Horizontal">
             <RadioButton x:Name="AutoNone" Content="Nothing" Style="{StaticResource Seg}"/><RadioButton x:Name="AutoGame" AutomationProperties.Name="Automatically enable Game" Content="Game" Style="{StaticResource Seg}"/><RadioButton x:Name="AutoKeyboard" AutomationProperties.Name="Automatically enable keyboard and mouse" Content="Keyboard and mouse" Style="{StaticResource Seg}"/></StackPanel></Border>
+          <TextBlock Text="Game type" Margin="0,9,0,5"/>
+          <Border Style="{StaticResource SegBox}"><StackPanel x:Name="TypeHost" Orientation="Horizontal"/></Border>
+          <TextBlock x:Name="TypeNote" Style="{StaticResource Note}" Margin="0,6,0,0"/>
           <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,10,0,0"><StackPanel>
             <TextBlock Text="Controller colour" Margin="0,0,0,5"/>
             <Border Style="{StaticResource SegBox}" Margin="0,0,0,12"><StackPanel Orientation="Horizontal">

@@ -13,6 +13,7 @@ An unofficial Windows app, not made by 8BitDo. It tunes the sticks and triggers,
 - **Keyboard and mouse mode:** move the pointer or scroll with a stick, and map buttons to clicks, keys, media keys and your own combinations of up to four keys, such as Ctrl+Shift+S.
 - **Vibration:** strength for each motor, swap, off, and test buttons.
 - **Profiles for your games:** give each profile one or more games and it loads when one of them is in front. You can import and export profiles.
+- **Game types:** pick Story or FPS shooting for a profile to set its sticks and triggers in one click. More types can be added in `src/GameTypes.cs`.
 - **Quick mode switching:** hold View and Menu, then press D-pad right or left. Hold both alone for one second to turn the mode off. There is also a keyboard shortcut you can change, and a tray icon.
 - **Wireless dropouts:** the mode resumes by itself if the controller is back within 30 seconds.
 
@@ -51,6 +52,7 @@ This runs the checks and then makes `3C+ Tuner.exe`, using the C# compiler that 
 | `src/Visuals.cs` | The controller picture, graphs and logo |
 | `src/App.cs`, `src/Main.xaml` | The window |
 | `src/Mapping.cs` | Recording key combinations, games for each profile |
+| `src/GameTypes.cs` | The Story and FPS shooting settings |
 | `src/Desktop.cs` | Tray icon, shortcut, on-screen note, settings |
 | `src/Tests.cs` | The checks that run on every build |
 
