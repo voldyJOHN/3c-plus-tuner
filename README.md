@@ -19,6 +19,8 @@ An unofficial Windows app, not made by 8BitDo. It tunes the sticks and triggers,
 
 ![The Buttons tab](docs/buttons.png)
 
+![The Profile tab with games and game types](docs/profile.png)
+
 ## What you need
 
 - Windows 10 or 11, 64-bit. The .NET Framework 4.8 it uses is included in current versions.
